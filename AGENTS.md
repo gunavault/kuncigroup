@@ -221,6 +221,8 @@ The local copy of the Next.js docs in `node_modules/next/dist/docs/` is authorit
 
 v9: `_service_plan:<periodId>` stores draft notes/plans in ModuleSetting. Changes invalidate business sign-offs. Only full-company Finance/Admin may save; closed periods are locked. Keep unmapped site balances explicit. Company-wide ledger cards must never leak to branch-scoped roles. Ratio mapping review stamps are server-owned and can only be written by `saveRatioMapping`; the general company form preserves the current mapping/review. Bank period coverage requires explicit Finance confirmation, including zero-net active bank accounts. Same-amount/date matches are candidates, not confirmation. `scripts/stage-source-findings.ts` and `scripts/review-invoice-revision-v7.ts` are dry-run by default, versioned and never post financial records. Do not re-run reviewed bank imports.
 
+30-Nov-2026 handoff: 105 tests and typecheck passed; v9 application build/deploy and public PAT are recorded in WORK_PLAN_V9. PR #2 requests gunavault review and assignment; never merge it yourself. The invoice revision CLI accepts `--current`, `--previous`, `--modified-at` (observed UTC metadata), and `--review-output`; default metadata is the preserved 23-Nov baseline. Latest staged version is 30-Nov. Removed source rows become CONTROL, never cancellations. Exclude personal columns. Report outputs are private under `outputs/erp-review-20261130` and must stay out of git. `scripts/fix-encoding.cjs` is another already-applied one-off patcher: do not run it.
+
 These are out of scope unless the user asks:
 - No integrations yet: Odoo, bank, e-Faktur, payroll, fingerprint machines, IoT, email.
 - No consolidation across companies, and no multi-currency.

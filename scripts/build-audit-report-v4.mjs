@@ -16,7 +16,9 @@ const treasuryDifference=original.diagnostic.TRS.differences.reduce((a,r)=>a+r.d
 const S=report.summary, green='#185E49', dark='#18342C', gray='#57665F', pale='#EAF2EE', amber='#FFF3D6';
 const dateStamp=(process.env.REPORT_DATE ?? S.capturedAt.slice(0,10)).replaceAll('-','');
 const dateLabel=new Date((process.env.REPORT_DATE ?? S.capturedAt.slice(0,10))+'T00:00:00Z').toLocaleDateString('id-ID',{day:'numeric',month:'long',year:'numeric',timeZone:'UTC'});
-const revisionCount=report.sourceIssues.filter(r=>r.rule==='REVISI DRIVE 23-NOV-2026').length;
+const revisionIssues=report.sourceIssues.filter(r=>r.rule.startsWith('REVISI DRIVE ')),revisionCount=revisionIssues.length;
+const revisionDates=[...new Set(revisionIssues.map(r=>r.rule.slice('REVISI DRIVE '.length)))].sort();
+const issuerConflicts=revisionIssues.filter(r=>r.field==='Konflik penerbit invoice').length;
 const bankFindings=report.sourceIssues.filter(r=>r.rule==='REKONSILIASI BANK').length;
 const serviceFindings=report.sourceIssues.filter(r=>r.rule==='KELENGKAPAN SIKLUS JASA').length;
 const driveFindings=report.sourceIssues.filter(r=>r.rule==='KAJIAN SUMBER DRIVE').length;
@@ -45,7 +47,7 @@ function table(sheet,headers,rows,tableName,widths){
 }
 const fields=['company','kind','code','field','rule','priority','owner','action','source','status','assignee','targetDate','resolution'];
 const headers=['Perusahaan','Jenis','Kode / lokasi','Kolom / temuan','Dasar pemeriksaan','Prioritas','Penanggung jawab','Tindakan','Lokasi sumber','Status','PIC ditetapkan','Target selesai','Hasil tindak lanjut'];
-const widths=[13,19,32,30,25,13,25,65,70,16,25,18,60];
+const widths=[13,19,48,40,34,13,35,65,70,16,25,18,60];
 for(const [name,key] of [['Master kosong','masterGaps'],['Transaksi kosong','transactionGaps'],['Temuan sumber','sourceIssues']]){
  const rows=report[key];const end=table(sheets[name],headers,rows.map(r=>fields.map(f=>r[f]??'')),key,widths);
  sheets[name].getRange('A3').values=[['Satu baris = satu kolom/temuan. Satu dokumen dapat memiliki beberapa temuan. Isian PIC, target dan hasil berwarna kuning.']];
@@ -68,7 +70,7 @@ const sourceRows=inputs.map(f=>{const x=original.inputs.find(x=>x.name===f.name)
 const sourceEnd=table(sheets['Sumber dan cakupan'],['Berkas','Ketersediaan','SHA256','Sheet / halaman / slide','Rumus','Error sumber','Pemeriksaan','Peran'],sourceRows,'Sources',[78,18,72,24,18,18,34,70]);
 sheets['Sumber dan cakupan'].getRange('A3').values=[['Snapshot produksi: '+S.capturedAt+'; enam workbook sama dengan saat impor. Dokumen pembahasan tidak diperlakukan sebagai instruksi perubahan data.']];
 let row=sourceEnd+3;
-sheets['Sumber dan cakupan'].getRange(`A${row++}`).values=[['Revisi Drive 23 November 2026: '+revisionCount+' baris bisnis menunggu peninjauan; termasuk satu konflik penerbit. Revisi tidak mengganti jurnal atau sumber versi sebelumnya.']];
+sheets['Sumber dan cakupan'].getRange(`A${row++}`).values=[['Revisi Drive '+revisionDates.join(', ')+': '+revisionCount+' baris bisnis dari versi sumber menunggu peninjauan; '+issuerConflicts+' konflik penerbit. Baris lintas versi bukan tambahan invoice aktual. Revisi tidak mengganti jurnal atau sumber sebelumnya.']];
 sheets['Sumber dan cakupan'].getRange(`A${row++}`).values=[[`Temuan bank: ${bankFindings}. Kelengkapan siklus jasa: ${serviceFindings}. Kajian sumber Drive: ${driveFindings}. Angka adalah temuan, bukan tambahan transaksi.`]];
 sheets['Sumber dan cakupan'].getRange(`A${row++}`).values=[['Cakupan Drive: indeks metadata historis dan penelusuran ulang folder terkait. Isi seluruh berkas Drive belum diekstrak. RAB dan proyeksi kertas kerja tetap merupakan sumber/rencana, bukan saldo aktual atau persetujuan bisnis.']];
 for(const text of ['Kosong tidak dianggap nol. Error sumber tetap dicatat. NIK, KK, rekening pribadi, agama dan data medis tidak disalin ke laporan.','Absensi: periode sheet tidak selalu satu bulan kalender. Halim/GOR 24 Sep–20 Okt; KLH 26 Sep–20 Okt 2026.','Jurnal sumber mengandung asumsi. Payroll aktual, saldo fisik dan konfirmasi bank belum lengkap; makalah tidak membuktikan saldo ERP.','KCG pada sheet kertas kerja adalah referensi analitis dalam sumber KBA; jangan memindahkan ke entitas legal lain tanpa validasi Finance.','9 error cache #N/A ditemukan pada workbook absensi (DU18/23/73/110/116 dan DV9/12/17/19); kolom sensitif tetap dikecualikan.','Rumus workbook asli tidak dihitung ulang seluruhnya di Excel. Pemeriksaan independen mencakup jurnal, voucher, invoice neto dan treasury.','Uji perangkat nyata (kamera/GPS), uji beban dan persetujuan Finance masih memerlukan pelaksanaan oleh pengguna terkait.']){sheets['Sumber dan cakupan'].getRange(`A${row++}`).values=[[text]];}
@@ -121,6 +123,6 @@ const candidate=path.join(work,'audit-draft.pptx');await(await PresentationFile.
 const skill=process.env.PRESENTATION_SKILL_DIR;if(!skill)throw new Error('Set PRESENTATION_SKILL_DIR for mandatory finalization.');
 const {finalizePresentation}=await import(pathToFileURL(path.join(skill,'container_tools/artifact_tool_utils.mjs')).href);
 const finalPath=path.join(output,`Rekap_Kekosongan_Data_Kunci_Group_${dateStamp}.pptx`);
-const finalized=await finalizePresentation({workspaceDir:path.resolve(process.env.REPORT_WORKSPACE ?? '..'),candidatePath:candidate,finalPath,pythonExecutable:process.env.RUNTIME_PYTHON,integrityValidatorPath:path.join(skill,'container_tools/inspect_presentation_package_integrity.py'),layoutValidatorPath:path.join(skill,'container_tools/inspect_presentation_layout_geometry.py'),layoutArgs:['--expected-slide-size-emu','12192000,6858000','--validate-heading-fit',...nativeTableSlides.flatMap(n=>['--require-native-table-slide',String(n)])],requiredNativeTableOwnerSlides:nativeTableSlides,fontPolicy:{basis:'design',families:[font]},verifyArtifactToolImport:true,receiptPath:path.join(work,'presentation-validation.json')});
+const finalized=await finalizePresentation({workspaceDir:path.resolve(process.env.REPORT_WORKSPACE ?? '..'),candidatePath:candidate,finalPath,pythonExecutable:process.env.RUNTIME_PYTHON,integrityValidatorPath:path.join(skill,'container_tools/inspect_presentation_package_integrity.py'),layoutValidatorPath:path.join(skill,'container_tools/inspect_presentation_layout_geometry.py'),layoutArgs:['--expected-slide-size-emu','12192000,6858000','--validate-heading-fit',...nativeTableSlides.flatMap(n=>['--require-native-table-slide',String(n)])],requiredNativeTableOwnerSlides:nativeTableSlides,fontPolicy:{basis:'design',families:[font]},verifyArtifactToolImport:true,receiptPath:path.join(work,`presentation-validation-${dateStamp}-${Date.now()}.json`)});
 await fs.writeFile(path.join(work,'deliverable-validation.json'),JSON.stringify({xlsx,slides:presentation.slides.items.length,finalized,findings:{master:report.masterGaps.length,transactions:report.transactionGaps.length,source:report.sourceIssues.length},snapshot:S.capturedAt},null,2));
 console.log(JSON.stringify({xlsx,pptx:finalPath,slides:presentation.slides.items.length,sheets:names.length}));

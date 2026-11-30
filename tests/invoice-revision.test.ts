@@ -21,6 +21,15 @@ test("ambiguous issuers, invalid dates, formula errors and complimentary amounts
   assert.equal(sourceMoney("Compliment"), null); assert.equal(sourceMoney(null), null); assert.equal(sourceMoney("0"), "0.00"); assert.equal(sourceMoney("123456789.995"), "123456790.00");
   assert.throws(() => invoiceRevisionRows([[], [], ["wrong"]], []));
 });
+
+test("deleted source rows remain review controls and newly added personal columns are excluded", () => {
+  const removed=invoiceRevisionRows([[],[],header],rows(data)).rows[0];
+  assert.equal(removed.documentNumber,data[3]);assert.equal(removed.amount,null);assert.equal(removed.data.sourceRemoved,true);
+  assert.match(removed.data.warnings.join(' '),/tidak membatalkan/);
+  const h=[...header,'NIK','Nomor Rekening','Agama'],before=[...data,'private-id','private-account','private-religion'],after=[...before];after[10]=108;
+  const result=invoiceRevisionRows([[],[],h,after],[[],[],h,before]);
+  assert.equal(result.rows[0].data.cells['15'],undefined);assert.equal(result.rows[0].data.cells['16'],undefined);assert.equal(result.rows[0].data.cells['17'],undefined);
+});
 test("ratio mappings reject duplicate/wrong-category accounts and quick assets outside current assets", () => {
   const accounts = [{ id: "cash", category: "ASET" }, { id: "loan", category: "KEWAJIBAN" }];
   assert.throws(() => validateRatioMapping({ currentAssetIds: ["loan"] }, accounts));

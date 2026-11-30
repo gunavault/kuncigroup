@@ -26,11 +26,14 @@
 - [x] Pertahankan analisis site/register/proyeksi kertas kerja, RAB tender dan neraca saldo penutup agent lain. Koreksi perlakuan sisa piutang kecil, penerimaan kosong, presisi uang dan cakupan sumber.
 - [x] Sinkronkan delapan baris ringkasan RAB cloud ke lokal sebagai sumber saja. Tidak ada jurnal yang dibentuk.
 - [x] 104 pengujian otomatis, typecheck dan build gabungan lulus. QA v9 enam kelompok lokal dan QA kertas kerja tujuh kelompok lulus, termasuk penutup proyeksi. Tidak ada sign-off Finance/Direksi yang dibuat.
+- [x] Verifikasi 30 November: 105 pengujian otomatis dan typecheck lulus; empat skrip PAT cloud lulus 22 kelompok. Revisi invoice 30 November dibandingkan dengan 23 November, lalu distage tanpa posting.
 - [x] Periksa ulang enam workbook asli dengan audit independen dan 12 dokumen sumber/pendukung yang tersedia.
-- [ ] Push source, buka PR dan verifikasi reviewer/assignee `gunavault`.
-- [ ] Backup, deploy source gabungan pada VM existing, lalu stage revisi/temuan sumber tanpa posting.
-- [ ] PAT publik, verifikasi keseimbangan/cakupan dan restore ke database sementara.
-- [ ] Rekap Excel/PPT dari audit cloud terbaru, render dan pemeriksaan visual.
-- [ ] Sinkronisasi root workspace lokal serta handoff final.
+- [x] Push source, buka PR #2 dan verifikasi reviewer/assignee `gunavault`.
+- [x] Backup, deploy source gabungan pada VM existing, lalu stage revisi/temuan sumber tanpa posting. Layanan aplikasi/nginx aktif.
+- [x] PAT publik, verifikasi keseimbangan/cakupan dan restore ke database sementara. Hash jurnal POSTED tidak berubah akibat refresh sumber.
+- [x] Rekap Excel 7 lembar dan PPT 14 slide dibuat dari audit cloud 30 November, di luar Git publik. Struktur, filter, rumus ringkasan dan tabel editable diverifikasi; seluruh tampilan dirender.
+- [x] Root workspace lokal tersinkron pada branch rilis; source data terbaru tersedia lokal. Handoff ada di AGENTS, laporan dan runbook.
 
 Klarifikasi sumber: jurnal tidak memiliki alokasi cabang/proyek ERP, tetapi kolom site kertas kerja tersedia dan kini digunakan pada panel analisis sumber. Panel tersebut tidak dijumlahkan dengan alokasi proyek ERP. Rasio berbasis usulan ditandai SEMENTARA sampai Finance meninjau, dan data yang tidak tersedia tetap memiliki alasan.
+
+Status penutupan pekerjaan teknis tidak menyatakan kelengkapan bukti bisnis. Finance/HR/Logistik masih perlu menyelesaikan daftar temuan privat, konfirmasi saldo, stok fisik, kerangka/CaLK dan persetujuan bisnis. Tidak ada nilai yang direka untuk menghilangkan nol dan tidak ada sign-off bisnis oleh agent.

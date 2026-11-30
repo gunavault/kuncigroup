@@ -76,6 +76,8 @@ Untuk pemulihan bencana, gunakan akun Google Cloud berwenang membaca bucket, und
 
 Uji restore rilis ini membuktikan paket lokal identik dengan objek tersimpan melalui checksum unggahan dan dapat memulihkan database/lampiran. Ini belum merupakan simulasi pemulihan VM/region penuh atau bukti RTO/RPO tertentu.
 
+Saat menyalin sumber privat dari Windows, pastikan direktori induk hasil ekstraksi juga dapat diakses akun `kunci`: pemilik `kunci:kunci`, direktori mode700 dan file mode600. Jangan hanya mengubah pemilik file. Paket source code dan input privat tetap terpisah. Revisi invoice dapat diperiksa dengan `scripts/review-invoice-revision-v7.ts --current <xlsx-baru> --previous <xlsx-lama> --modified-at <timestamp-UTC-dari-Drive> --review-output data/<hasil>.json`; bawaan dry-run. Setelah penerapan yang disetujui, bandingkan hash jurnal sebelum/sesudah, buat audit di server, backup dan uji `verify-restore-current.sh`. Pindahkan hanya laporan temuan/rekap yang diperlukan; snapshot mentah produksi tetap di server.
+
 ## Biaya
 
 Tidak ada VM tambahan, Cloud SQL, load balancer, Cloud NAT atau GPU. Free Tier tergantung total penggunaan billing account; bukan jaminan gratis. IPv4 publik statis, storage backup, kelebihan disk/egress dan pajak dapat ditagihkan. Periksa Billing project. Referensi resmi: https://docs.cloud.google.com/free/docs/free-cloud-features dan https://cloud.google.com/vpc/network-pricing.

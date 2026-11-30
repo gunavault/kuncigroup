@@ -1,6 +1,6 @@
 # Dashboard, sumber data dan siklus akuntansi jasa v9
 
-Tanggal kajian: 25 November 2026. Dokumen ini menjelaskan implementasi dan bukti teknis. Temuan privat, nominal perusahaan, sumber workbook dan rekap Excel/PPT berada di direktori yang diabaikan Git.
+Tanggal implementasi awal: 25 November 2026. Verifikasi dan pembaruan sumber terakhir: 30 November 2026. Dokumen ini menjelaskan implementasi dan bukti teknis. Temuan privat, nominal perusahaan, sumber workbook dan rekap Excel/PPT berada di direktori yang diabaikan Git.
 
 ## Perubahan yang dipertahankan dan dilengkapi
 
@@ -33,10 +33,13 @@ Finance masih perlu melengkapi rincian invoice/kasbon terhadap GL, bukti bank da
 
 ## Pengujian dan status rilis
 
-- 104 pengujian otomatis lulus pada schema sementara, termasuk akuntansi, stok, RBAC, workflow, isolasi periode, aging historis, alokasi, rencana, review bank/rasio, analisis sumber dan ekspor. Typecheck setelah penggabungan lulus. Build/QA akhir dicatat pada checklist rilis.
+- 105 pengujian otomatis dan typecheck lulus pada 30 November, termasuk tambahan baris sumber yang dihapus/dikosongkan dan pengecualian kolom pribadi. Build aplikasi gabungan dan 104 tes pada VM lulus saat deployment 25 November; perubahan 30 November terbatas pada importer/analisis revisi sumber, laporan, QA dan dokumentasi. Helper revisi hanya dipakai CLI, sehingga bundle aplikasi tetap sama.
 - QA browser lokal lulus tujuh kelompok: angka/tautan dashboard, enam tab jasa dan form tambah/hapus, ekspor, 19 modul, lebar 390px, CSRF/cakupan/finalisasi, serta simpan dan pemulihan draft DEMO. Tidak ada galat JavaScript pada skenario tersebut.
 - Simulasi UAT teknis menggunakan fixture/schema uji dan DEMO lokal. UAT Finance/Direksi, kamera/GPS fisik, uji beban dan penerimaan bisnis belum dinyatakan selesai.
-- Status push/PR, deployment, PAT publik, cadangan/restore dan laporan privat dicatat setelah bukti tahap tersebut tersedia pada [WORK_PLAN_V9.md](WORK_PLAN_V9.md).
+- PAT publik 30 November lulus 22 kelompok pada empat skrip: v9 (6), traceability v7 (5), bank v8 (4), dan kertas kerja/penutup (7). Cakupan termasuk 19 modul, 4–6 kartu, pencarian/filter, formulir tambah/hapus, ekspor, RBAC, CSRF dan lebar 390px. Uji trace awal sempat melewati waktu tunggu ketika pemeliharaan berjalan; probe API terpisah merespons HTTP 200 dan uji serial lengkap kemudian lulus. Ini belum merupakan uji beban.
+- Revisi Drive 23 November dan 30 November distage sebagai versi sumber UNMATCHED, bersama temuan duplikasi/ketidaksesuaian anggaran. Versi baru menyimpan timestamp metadata, hash saat ini/sebelumnya dan tanggal sumber. Baris yang dihapus menjadi CONTROL; penghapusan sumber tidak membatalkan jurnal. Kolom identitas pribadi dan rekening dikecualikan.
+- Hash seluruh baris jurnal POSTED sebelum/sesudah refresh sumber identik. Backup privat terbaru dan pemulihan checksum ke database sementara berhasil pada 30 November. Snapshot produksi mentah tetap di VM; hanya temuan/rekap yang dipindahkan untuk Excel/PPT.
+- Kode berada pada feature branch dan [PR #2](https://github.com/gunavault/kuncigroup/pull/2), reviewer/assignee gunavault. PR tidak digabung sendiri. Hasil operasional tersedia di [alamat publik](https://kunci-erp-45422633542.us-central1.run.app). Rincian bukti lokal tersedia pada [WORK_PLAN_V9.md](WORK_PLAN_V9.md).
 
 ## Rujukan evaluasi
 

@@ -86,7 +86,7 @@ npm.cmd run typecheck
 npm.cmd run build
 ```
 
-Pengujian database membuat/menghapus schema UUID sementara, bukan schema `public`. Memerlukan akun migrasi yang dapat membuat schema; jangan memakai akun runtime. Rilis v9 memiliki 104 pemeriksaan otomatis. QA browser menggunakan Edge/Playwright untuk desktop dan lebar 390px, termasuk 19 modul, penelusuran, ekspor dan formulir. Detail hasil aktual tersedia pada laporan rilis. Uji kamera/GPS perangkat nyata dan uji beban belum dilakukan.
+Pengujian database membuat/menghapus schema UUID sementara, bukan schema `public`. Memerlukan akun migrasi yang dapat membuat schema; jangan memakai akun runtime. Per 30 November 2026, 105 pemeriksaan otomatis lulus. PAT publik desktop/390px mencakup 19 modul, penelusuran laporan sampai bukti, ekspor, bank, rasio, siklus jasa dan pratinjau penutup. Detail hasil aktual tersedia pada laporan rilis. Uji kamera/GPS perangkat nyata dan uji beban belum dilakukan.
 
 ## Operasi cloud
 
