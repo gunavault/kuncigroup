@@ -31,7 +31,7 @@ This is the entry point for any coding agent (Claude Code, Codex, Cursor, …). 
 
 Before each logical change batch, `git fetch origin` and pull/merge current `main` without discarding local work. Use a feature branch. Run required checks, push all source changes and open a PR in `gunavault/kuncigroup`. Request review from and assign `gunavault`; do not merge your own PR. Never put private audit reports or source data in the public repository. Windows network credential helpers may require an approved shell; never print their output.
 
-`src/lib/operations/mini-dashboard.ts` contains complete scoped aggregates for all 19 modules. Cards do not use paginated results. Accounting renders them in its separate workspace too. Shared catalogs have `branchId=null`; employees, warehouses and assets retain physical branch scope. Data migration `202611190001_company_catalog_scope` preserves imported catalogs' source location and excludes manually verified branch catalogs.
+`src/lib/operations/mini-dashboard.ts` contains complete scoped aggregates for all 19 modules. The 27 integrated KPIs (`src/lib/kpi-catalog.ts`, `src/lib/kpi-board.ts`) appear on the home summary, the full board in Dashboards and each module mini dashboard; automatic realizations are never overwritten by manual input. Cards do not use paginated results. Accounting renders them in its separate workspace too. Shared catalogs have `branchId=null`; employees, warehouses and assets retain physical branch scope. Data migration `202611190001_company_catalog_scope` preserves imported catalogs' source location and excludes manually verified branch catalogs.
 
 ## What this is
 

@@ -2185,3 +2185,13 @@ tr.total td { font-weight: 700; border-top: 1px solid rgba(18, 59, 54, 0.25); }
 @media(max-width:600px){ .service-tabs { padding:0 12px 12px; }.service-tabs .button { font-size:12px; }.service-summary { grid-template-columns:1fr; }.service-plan-row { grid-template-columns:1fr; } }
 @media(max-width:600px){ .module-mini-card.money-card { grid-column: 1 / -1; }.module-mini-card.money-card strong { white-space: nowrap; font-size: clamp(16px,4.3vw,23px); } }
 @media(max-width:600px){ .trace-backdrop { padding: 6px; }.trace-dialog { max-height: 98dvh; }.trace-body { padding: 12px; }.trace-breadcrumb { padding: 0 12px 10px; font-size: 12px; } }
+/* KPI terpadu */
+.kpi-divisions { margin: 12px 0 18px; }
+.kpi-board .kpi-month { display: grid; gap: 4px; font-size: 12px; color: #475569; }
+.kpi-board .kpi-month input { min-height: 36px; }
+.kpi-compact { margin-top: 14px; }
+.kpi-compact table td, .kpi-compact table th { font-size: 12px; }
+.kpi-note { margin-top: 10px; }
+.badge.blue { background: #e0ecff; color: #1d4ed8; }
+.badge.red { background: #fde2e1; color: #b42318; }
+.kpi-divisions .badge { font-size: 18px; padding: 6px 10px; font-weight: 700; }

@@ -1,4 +1,5 @@
 "use client";
+import { KpiBoard } from "./kpi-board";
 import { useEffect, useState } from "react";
 import type { MiniDashboard } from "@/lib/operations/mini-dashboard";
 import { rupiah } from "@/lib/money";
@@ -29,5 +30,6 @@ export function ModuleMiniDashboard({ company, module, branch = "", query = "", 
       </article>)}
     </div>}
     {result?.sourceNote && <p className="note">{result.sourceNote}</p>}
+    {module !== "dashboards" && !["apps", "settings", "discuss"].includes(module) && <KpiBoard company={company} module={module} mode="compact" />}
   </section>;
 }

@@ -240,3 +240,33 @@ Pada master **Pelanggan & pemasok** kini ada *Termin pembayaran pelanggan* dan *
 - Gudang Odoo yang belum memiliki cabang unik perlu diberi cabang di master gudang, lalu importer dijalankan ulang agar saldo stoknya terhubung ke cabang.
 
 Rincian pemetaan dan selisih yang tersisa ada di KAJIAN_PARITAS_ODOO_V10.md.
+
+## KPI terpadu Cleaning, Security, Catering & Manajemen (v11)
+
+Ke-27 KPI dari *Master KPI Terpadu* tampil di tiga tempat:
+
+| Tempat | Isi |
+|---|---|
+| Beranda (Semua aplikasi) | Skor empat divisi, predikat, dan cakupan bobot |
+| Dashboards | Papan lengkap: semua indikator dengan formula, polaritas, target minimum/ideal, bobot, realisasi, skor, status dan dasar/bukti; pilihan bulan evaluasi; input realisasi |
+| Mini dashboard setiap modul | KPI yang relevan dengan modul tersebut (misalnya Attendances: CLN-06, SEC-02, SEC-05; Sales: MGT-02, MGT-06; Accounting: MGT-01, MGT-06, CAT-03) |
+
+**Skor.**
+- *Higher is better* = realisasi ÷ target ideal.
+- *Lower is better* = target ideal ÷ realisasi. Varians biaya (CLN-04) dihitung terhadap tingkat biaya: +5% di atas RAB memberi skor 95,2%.
+- *Zero tolerance*: 0 kasus = 100%, satu kasus atau lebih = 0%.
+- Batas skor maksimal 100% secara bawaan. Direksi atau Administrator dapat menetapkannya 100–120% di papan KPI.
+- Skor divisi dihitung hanya dari indikator yang sudah memiliki realisasi, dan cakupan bobotnya ditampilkan. Indikator tanpa data tidak dianggap 0 maupun 100.
+- Predikat: ≥ 95% Sangat Baik, 85–94% Baik, 75–84% Perlu Perbaikan, < 75% Kurang.
+
+**Realisasi otomatis** (tidak dapat ditimpa manual):
+
+| KPI | Dasar perhitungan |
+|---|---|
+| MGT-01 GPM | Buku besar atas periode fiskal yang memuat bulan tersebut, karena estimasi tenaga kerja dibukukan per periode; rincian per site dari atribusi kertas kerja |
+| MGT-06 umur piutang | Rata-rata hari dari tanggal invoice ke tanggal terima. Hanya pelunasan yang tanggal dan nominalnya terbukti |
+| CLN-04 chemical | RAB chemical & consumable site yang ditagihkan vs pembelian pada akun chemical. Bila realisasi < 50% RAB, angka hanya indikatif dan dapat diisi dari kartu stok |
+| CLN-06 man-power | Absensi harian: hari hadir ÷ hari kerja terjadwal. Proksi, karena personel pengganti belum tercatat |
+| MGT-04 turnover | Dihitung bila tanggal keluar karyawan nonaktif lengkap; bila belum, sistem menjelaskan kekurangannya |
+
+**Realisasi manual.** KPI lain diisi bulanan oleh Admin, Direksi, Manager, Finance atau HR melalui tombol *Isi realisasi*. Bukti/sumber data wajib diisi (10–1.000 karakter), dan rentang nilai diperiksa: persen 0–100, skor 1–5, kasus berupa bilangan bulat. Setiap perubahan tercatat di jejak audit. Papan KPI memerlukan akses seluruh perusahaan.

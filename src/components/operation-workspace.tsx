@@ -62,6 +62,7 @@ import {DataDetails} from "./data-details";
 import { SourceDataExplorer } from "./source-data-explorer";
 import { SettingsWorkspace } from "./settings-workspace";
 import { ModuleMiniDashboard } from "./module-mini-dashboard";
+import { KpiBoard } from "./kpi-board";
 const icons: Record<string, typeof Wallet> = {
   MessagesSquare,
   Wallet,
@@ -932,6 +933,7 @@ export default function OperationWorkspace() {
                       </article>
                     ))}
                   </section>
+                  <KpiBoard key={`kpi-${company}-${view}`} company={company} mode={view === "dashboards" ? "full" : "summary"} />
                   {view === "home" ? (
                     <>
                       <div className="section-label">
