@@ -23,6 +23,7 @@ This is the entry point for any coding agent (Claude Code, Codex, Cursor, …). 
 | [LAPORAN_UJI_TUNTAS_V4.md](LAPORAN_UJI_TUNTAS_V4.md) | Reconciliation, missing-data report and module cards |
 | [LAPORAN_DATA_V5.md](LAPORAN_DATA_V5.md) | Master-data v5: evaluation of AI-generated schema/audit docs, proven enrichment, UAT script |
 | [LAPORAN_KEUANGAN_V6.md](LAPORAN_KEUANGAN_V6.md) | v6: working-paper ledger for KBA 2026, reconciliation, management report and dashboards |
+| [KAJIAN_PARITAS_ODOO_V10.md](KAJIAN_PARITAS_ODOO_V10.md) | v10: Odoo 19 reference — data, menus and capabilities taken over, and remaining gaps |
 
 ## Repository workflow required by the owner
 
@@ -143,7 +144,7 @@ npm.cmd run build        # prisma generate + next build
 ## `scripts/` — read before running anything
 
 - **Maintained:**
-  - `local-db.ts`, `import-drive.ts`, `import-upload-v3.ts`, `workbook-reader.mjs`, `normalize-drive.mjs`, `prepare-upload-v3.mjs`, `enrich-master-v5.ts` (dry-run by default; `--apply` writes proven values only), `post-working-paper-kba-2026.ts` (dry-run by default; refuses to run twice), `import-bank-statement.ts` (bank statement workbook → BANK_STATEMENT facts; dry-run by default), `apply-ratio-mapping.ts` (automatic ratio account mapping; dry-run by default, keeps a Finance mapping unless `--replace`), `import-rab-budget.ts` (tender budgets per site → BUDGET_RAB facts; dry-run by default).
+  - `local-db.ts`, `import-drive.ts`, `import-upload-v3.ts`, `workbook-reader.mjs`, `normalize-drive.mjs`, `prepare-upload-v3.mjs`, `enrich-master-v5.ts` (dry-run by default; `--apply` writes proven values only), `post-working-paper-kba-2026.ts` (dry-run by default; refuses to run twice), `import-bank-statement.ts` (bank statement workbook → BANK_STATEMENT facts; dry-run by default), `apply-ratio-mapping.ts` (automatic ratio account mapping; dry-run by default, keeps a Finance mapping unless `--replace`), `import-rab-budget.ts` (tender budgets per site → BUDGET_RAB facts; dry-run by default), `odoo-client.mjs` / `odoo-inventory.mjs` / `odoo-export.mjs` (read-only Odoo reference access; credentials from env or the private `data/odoo/access.json`; personal-data fields are refused at export), `import-odoo.ts` (Odoo export → masters, IMPORTED documents and STOCK_SNAPSHOT facts; dry-run by default, idempotent).
   - Report, verify and QA scripts: `report-import.ts`, `verify-*.ts`, `qa-*.{ts,mjs}`.
   - Smoke scripts (`smoke-*.ts`): they read the `SMOKE_URL` / `APP_PASSWORD` env vars.
 - **One-off patchers — DO NOT RUN.** These files string-replace code in `src/`, `prisma/schema.prisma` or `tests/`. They were already applied and re-running them corrupts code:

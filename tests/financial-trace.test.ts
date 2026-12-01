@@ -222,6 +222,11 @@ test("working-paper analysis: site P&L and invoice ageing reconcile to the ledge
     cell('piutang-total', 'OPS_PIUTANG', 15, { 1: 'Jumlah piutang usaha', 6: 200.1 }),
     cell('proj-open', 'PROYEKSI_KAS', 5, { 1: 'Saldo kas awal (saldo buku)', 2: 100, 3: 120, 4: 130, 6: 'NRC' }),
   ] });
+  await db.masterRecord.createMany({ data: [
+    { id: 'term-7', companyId: 'A', kind: 'PAYMENT_TERM', code: 'TERM-7', name: '7 Days', data: { days: 7, basis: 'INVOICE_DATE' } },
+    { id: 'cust-y', companyId: 'A', kind: 'PARTNER', code: 'C-Y', name: 'PT Pelanggan Y', data: { type: 'CUSTOMER', paymentTermId: 'term-7' } },
+    { id: 'fu-10', companyId: 'A', kind: 'FOLLOWUP_LEVEL', code: 'FU-10', name: 'Pengingat 10 hari', data: { days: 10, action: 'kirim email pengingat' } },
+  ] });
   await db.sourceFact.create({ data: { id: 'rab-x', companyId: 'A', kind: 'BUDGET_RAB', batchId: 'batch', sourceKey: 'rab-x', sourceFileId: 'sourceA', sheet: 'RAB', row: 1, data: { site: 'Site X', category: 'CHEMICAL', label: 'Bahan', monthly: '40.00' } } });
   const settings = (await db.company.findUniqueOrThrow({ where: { id: 'A' } })).settings as Record<string, Record<string, unknown>>;
   await db.company.update({ where: { id: 'A' }, data: { settings: { ...settings, accounting: { ...(settings.accounting ?? {}), ratios: { ...((settings.accounting?.ratios as Record<string, unknown>) ?? {}), chemicalExpenseIds: ['cogs'] } } } as never } });
@@ -236,6 +241,7 @@ test("working-paper analysis: site P&L and invoice ageing reconcile to the ledge
   assert.equal(office$.overhead, true); assert.equal(office$.operating, '50.00');
   const ar = r.workingPaper.receivables;
   assert.deepEqual(ar.open.map(i => [i.number, i.outstanding, i.bucket]), [['KBA/INV/Y-2', '200.10', '0_30']], 'only the unpaid invoice is open; later invoices excluded');
+  assert.deepEqual([ar.open[0].due, ar.open[0].overdueDays, ar.open[0].followup], ['2035-01-17', 14, 'Pengingat 10 hari · kirim email pengingat'], 'customer term gives the due date and the follow-up level reached');
   assert.deepEqual(ar.settlementDifferences.map(i => [i.number, i.outstanding]), [['KBA/INV/Z-3', '0.05']], 'small receipt difference listed separately');
   assert.equal(ar.ledger, '200.10'); assert.equal(ar.difference, '0.00'); assert.equal(ar.workingPaperTotal, '200.10');
   const cash = r.workingPaper.cashProjection;
@@ -243,4 +249,24 @@ test("working-paper analysis: site P&L and invoice ageing reconcile to the ledge
   const budget = r.workingPaper.budgets.sites.find(b => b.site === 'Site X')!;
   assert.equal(budget.months, 1, 'budget months = months invoiced to the site');
   assert.deepEqual(budget.rows.map(x => [x.key, x.budget, x.actual, x.variance]), [['MATERIAL', '40.00', '100.00', '-60.00']], 'budget versus mapped actual for the same site');
+});
+
+test("payment terms fill empty due dates and supplier prices fill zero purchase prices, never overwriting typed values", async () => {
+  const { saveRecord } = await import('../src/lib/operations/engine');
+  const m = (id: string, kind: string, code: string, name: string, data: Record<string, unknown>) => db.masterRecord.create({ data: { id, companyId: 'A', kind, code, name, data: data as never } });
+  await m('term-15', 'PAYMENT_TERM', 'TERM-15', '15 Days', { days: 15, basis: 'INVOICE_DATE' });
+  await m('term-eonm', 'PAYMENT_TERM', 'TERM-EONM', 'End of Following Month', { days: 0, basis: 'END_OF_NEXT_MONTH' });
+  await m('vendor-t', 'PARTNER', 'V-T', 'Pemasok Termin', { type: 'VENDOR', supplierPaymentTermId: 'term-eonm', paymentTermId: 'term-15' });
+  await m('prod-t', 'PRODUCT', 'P-T', 'Sabun lantai', { type: 'STOCK', uom: 'Galon' });
+  await m('price-base', 'SUPPLIER_PRICE', 'SP-1', 'Pemasok Termin · Sabun', { partnerId: 'vendor-t', productId: 'prod-t', price: '55000', minQty: 0 });
+  await m('price-volume', 'SUPPLIER_PRICE', 'SP-2', 'Pemasok Termin · Sabun (volume)', { partnerId: 'vendor-t', productId: 'prod-t', price: '50000', minQty: 10 });
+  const po = await saveRecord(finance, { companyId: 'A', module: 'purchase', title: 'PO sabun lantai', date: '2036-01-15', data: { documentType: 'ORDER', partnerId: 'vendor-t' }, lines: [{ productId: 'prod-t', description: 'Sabun lantai', quantity: '12', unitPrice: '0', data: {} }, { productId: 'prod-t', description: 'Sabun lantai harga khusus', quantity: '2', unitPrice: '45000', data: {} }] });
+  const saved = await db.businessRecord.findUniqueOrThrow({ where: { id: (po as { id: string }).id }, include: { lines: { orderBy: { description: 'asc' } } } });
+  const d = saved.data as Record<string, unknown>;
+  assert.equal(d.dueDate, '2036-02-29', 'supplier term: end of the following month');
+  assert.match(String(d.dueDateBasis), /End of Following Month/);
+  assert.deepEqual(saved.lines.map(l => [l.description, l.unitPrice.toString()]), [['Sabun lantai', '50000'], ['Sabun lantai harga khusus', '45000']], 'volume price for 12 units; typed price kept');
+  const typed = await saveRecord(finance, { companyId: 'A', module: 'purchase', title: 'PO tanggal manual', date: '2036-01-15', data: { documentType: 'ORDER', partnerId: 'vendor-t', dueDate: '2036-01-20' }, lines: [{ productId: 'prod-t', description: 'Sabun lantai', quantity: '1', unitPrice: '55000', data: {} }] });
+  assert.equal(((await db.businessRecord.findUniqueOrThrow({ where: { id: (typed as { id: string }).id } })).data as Record<string, unknown>).dueDate, '2036-01-20', 'typed due date is kept');
+  await assert.rejects(saveRecord(finance, { companyId: 'A', module: 'purchase', title: 'PO tanpa termin', date: '2036-01-15', data: { documentType: 'ORDER', partnerId: 'vendor-missing' }, lines: [{ productId: 'prod-t', description: 'Sabun lantai', quantity: '1', unitPrice: '55000', data: {} }] }), /Jatuh tempo/, 'without a term the due date stays required');
 });

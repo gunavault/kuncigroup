@@ -425,6 +425,30 @@ export const masterDefinitions: Record<
   DEPARTMENT: {label:'Departemen',fields:[]},
   POSITION: {label:'Jabatan',fields:[]},
   ASSET_CLASS: {label:'Kelas aset',fields:[f('usefulLife','Masa manfaat (tahun)','number'),f('assetAccount','Kode akun aset'),f('depreciationAccount','Kode akun akumulasi penyusutan'),f('expenseAccount','Kode akun beban penyusutan')]},
+  PAYMENT_TERM: {
+    label: "Termin pembayaran",
+    fields: [
+      f("days", "Jumlah hari", "number", true),
+      f("basis", "Dasar perhitungan", "select", true, {
+        options: ["INVOICE_DATE", "END_OF_MONTH", "END_OF_NEXT_MONTH", "ON_DAY_OF_MONTH"],
+        hint: "INVOICE_DATE = tanggal dokumen + hari; END_OF_MONTH / END_OF_NEXT_MONTH = akhir bulan ini / bulan berikutnya + hari; ON_DAY_OF_MONTH = hari, lalu tanggal tertentu bulan berikutnya.",
+      }),
+      f("dayOfMonth", "Tanggal pada bulan berikutnya", "number"),
+      f("installments", "Rincian cicilan (informasi)"),
+      f("earlyDiscount", "Diskon pembayaran awal (informasi)"),
+    ],
+  },
+  FOLLOWUP_LEVEL: {
+    label: "Tingkat penagihan (follow-up)",
+    fields: [
+      f("days", "Hari setelah jatuh tempo", "number", true),
+      f("action", "Tindakan penagihan", "textarea"),
+    ],
+  },
+  PRODUCT_CATEGORY: {
+    label: "Kategori barang",
+    fields: [f("parent", "Kategori induk")],
+  },
   PARTNER: {
     label: "Pelanggan & pemasok",
     fields: [
@@ -438,6 +462,21 @@ export const masterDefinitions: Record<
         hint: "NPWP 15 atau 16 digit, atau NITKU 22 digit. Titik/strip diabaikan.",
       }),
       f("pkp", "Pengusaha Kena Pajak (PKP)", "checkbox"),
+      f("paymentTermId", "Termin pembayaran pelanggan", "select", false, { master: "PAYMENT_TERM", hint: "Mengisi jatuh tempo invoice penjualan bila kosong." }),
+      f("supplierPaymentTermId", "Termin pembayaran pemasok", "select", false, { master: "PAYMENT_TERM", hint: "Mengisi jatuh tempo tagihan/PO pembelian bila kosong." }),
+    ],
+  },
+  SUPPLIER_PRICE: {
+    label: "Daftar harga pemasok",
+    fields: [
+      f("partnerId", "Pemasok", "select", true, { master: "PARTNER" }),
+      f("productId", "Barang", "select", true, { master: "PRODUCT" }),
+      f("price", "Harga per satuan", "number", true),
+      f("minQty", "Kuantitas minimum", "number"),
+      f("leadDays", "Waktu kirim (hari)", "number"),
+      f("validFrom", "Berlaku mulai", "date"),
+      f("validTo", "Berlaku sampai", "date"),
+      f("vendorCode", "Kode barang pemasok"),
     ],
   },
   PURCHASE_QUOTA: {
@@ -459,6 +498,8 @@ export const masterDefinitions: Record<
       f("salePrice", "Harga jual", "number"),
       f("cost", "Harga pokok referensi", "number"),
       f("reorder", "Stok minimum", "number"),
+      f("categoryId", "Kategori", "select", false, { master: "PRODUCT_CATEGORY" }),
+      f("coretaxCode", "Kode barang/jasa Coretax (e-Faktur)"),
       f("trackExpiry", "Wajib lot / kedaluwarsa", "checkbox"),
       f("managementFee", "Management fee", "checkbox", false, {
         hint: "Baris invoice dengan barang ini dikelompokkan pada seksi Management Fee di PDF.",

@@ -288,6 +288,8 @@ export async function saveRecord(actor: Actor, input: unknown) {
   if (!m) throw new Error("Modul tidak ditemukan.");
   if (allowedBranches(actor, s.companyId).length && !s.branchId)
     throw new Error("Cabang wajib untuk cakupan akses Anda.");
+  // Payment-term due date and supplier price defaults (never overwrite typed values).
+  await (await import("./commercial-defaults")).applyCommercialDefaults(s);
   const data = validateModule(s.module, s.data);
   // Verification and approval stamps are written only by transitionRecord.
   // Editing a draft resets them, so the document has to be verified again.
