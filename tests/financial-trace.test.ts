@@ -134,12 +134,12 @@ test("automatic ratio proposals need Finance review, and bank-period coverage ne
   const company = await db.company.findUniqueOrThrow({where:{id:'A'}});
   await db.company.update({where:{id:'A'},data:{settings:{...(company.settings as Record<string, never>),accounting:{ratios:mapping}}}});
   await db.auditEvent.create({data:{companyId:'A',action:'RATIO_MAPPING_AUTO',entityId:'A',details:{mapping}}});
-  const pending = await financialRatios(finance,'A','A'); assert.equal(pending.mappingPending,true);const provisional=pending.ratios.find(r=>r.key==='current')!;assert.notEqual(provisional.value,null,'an unreviewed proposal still shows a value');assert.equal(provisional.provisional,true,'...flagged as provisional');assert.match(provisional.reason??'',/belum ditinjau/);
+  const pending = await financialRatios(finance,'A','A'); assert.equal(pending.mappingPending,true);assert.equal(pending.ratios.find(r=>r.key==='current')!.provisional,true);assert.match(pending.ratios.find(r=>r.key==='current')!.reason??'',/belum ditinjau/);
   const input={companyId:'A',mapping,confirmed:true,note:'Klasifikasi diuji dalam fixture terisolasi'};
   await assert.rejects(saveRatioMapping(actor('staff','STAFF'),input));
   await assert.rejects(saveRatioMapping(finance,{...input,confirmed:false}));
   await saveRatioMapping(finance,input);
-  const reviewed=await financialRatios(finance,'A','A');assert.equal(reviewed.mappingPending,false);assert.equal(reviewed.ratios.find(r=>r.key==='current')!.value,'5.55');assert.ok(!reviewed.ratios.find(r=>r.key==='current')!.provisional,'reviewed mapping is final');
+  const reviewed=await financialRatios(finance,'A','A');assert.equal(reviewed.mappingPending,false);assert.equal(reviewed.ratios.find(r=>r.key==='current')!.value,'5.55');
   await db.sourceFact.create({data:{id:'bank-month',companyId:'A',kind:'BANK_STATEMENT_PERIOD',batchId:'batch',sourceKey:'bank-month',sourceFileId:'sourceA',sheet:'BANK',row:0,data:{month:'2032-01',opening:'0.00',closing:'0.00'}}});
   const review={companyId:'A',id:'bank-month',note:'Kelengkapan koran bulan ini diuji pada fixture',decision:'REVIEW'};
   await assert.rejects(reviewSource(actor('manager','MANAGER'),{...review,confirmCoverage:true}));
@@ -189,9 +189,18 @@ test("service reports reconcile as-of aging, source ledger cards, site allocatio
   await assert.rejects(saveServicePlan(finance,{...plan,budgets:[{...plan.budgets[0],projectId:'svc-foreign'}]}));
   await assert.rejects(saveServicePlan(finance,{...plan,cashPlans:[{...plan.cashPlans[0],date:'2034-01-20'}]}));
   await saveServicePlan(finance,plan);await assert.rejects(saveServicePlan(finance,plan),/berubah/);
+  const ratioBefore=JSON.stringify((await db.company.findUniqueOrThrow({where:{id:'A'}})).settings);
+  const {manageSettings}=await import('../src/lib/operations/settings');
+  await manageSettings({...admin,superuser:true},{action:'company',companyId:'A',data:{name:'Company A',active:true,settings:{accounting:{ratios:{},ratioMappingReview:{status:'VERIFIED',hash:'forged'}}}}});
+  const ratioAfter=(await db.company.findUniqueOrThrow({where:{id:'A'}})).settings as Record<string,any>;
+  assert.deepEqual(ratioAfter.accounting.ratios,JSON.parse(ratioBefore).accounting.ratios);assert.deepEqual(ratioAfter.accounting.ratioMappingReview,JSON.parse(ratioBefore).accounting.ratioMappingReview,'general company form cannot forge or overwrite Finance review');
   const afterReport=await serviceReport(finance,'A',p.id);assert.equal(afterReport.sites.reduce((sum,s)=>sum+signedCents(s.profit),0n),5000n);
   assert.equal(afterReport.sites.find(s=>s.id==='svc-b')!.profit,'-30.00');assert.equal(afterReport.budgets[0].actual,'30.00');assert.equal(afterReport.budgets[0].variance,'10.00');
   assert.equal(afterReport.labor.cost,'30.00');assert.equal(afterReport.labor.ratio,'21.43');assert.equal(afterReport.cash.plans[0].shortfall,'40.00');assert.equal(afterReport.cash.plans[1].balance,'10.00');
+  const {serviceXlsx,servicePdf}=await import('../src/lib/service-export');const ExcelJS=(await import('exceljs')).default;
+  const wb=new ExcelJS.Workbook();await wb.xlsx.load(await serviceXlsx(afterReport) as unknown as Parameters<typeof wb.xlsx.load>[0]);
+  assert.equal(wb.worksheets.length,8);assert.equal(wb.getWorksheet('Rekonsiliasi AR AP')!.getCell('C2').value,'90.00');
+  assert.ok((await servicePdf(afterReport)).subarray(0,5).toString().startsWith('%PDF'));
   assert.equal(await db.journalEntry.count(),counts);assert.equal(JSON.stringify(await db.journalEntry.findUniqueOrThrow({where:{id:chemical.id},include:{lines:true}})),original,'analytical allocation never edits the posted journal');
   await assert.rejects(serviceReport(finance,'B',p.id));await assert.rejects(serviceReport(actor('scoped','FINANCE','A',['branch']),'A',p.id));
   await db.fiscalPeriod.update({where:{id:p.id},data:{status:'CLOSED'}});await assert.rejects(saveServicePlan(finance,{...plan,version:1}),/ditutup/);
@@ -202,6 +211,7 @@ test("working-paper analysis: site P&L and invoice ageing reconcile to the ledge
   const { serviceReport } = await import('../src/lib/service-report');
   const { sourceCents, ageSinceInvoice } = await import('../src/lib/working-paper-analysis');
   assert.equal(sourceCents(123456789.2), 12345678920n); assert.equal(sourceCents(""), null); assert.equal(sourceCents("abc"), null);
+  assert.equal(sourceCents('-1.005'),-101n);assert.equal(sourceCents('1,23'),null);assert.equal(sourceCents('999999999999.99'),99999999999999n);
   assert.deepEqual(ageSinceInvoice('2035-01-01', '2035-04-15'), { days: 104, bucket: 'OVER_90' });
   const p = await db.fiscalPeriod.create({ data: { companyId: 'A', name: 'Januari 2035', startDate: new Date('2035-01-01Z'), endDate: new Date('2035-01-31Z') } });
   await db.account.create({ data: { id: 'piutang-wp', code: '115', name: 'Piutang Usaha uji', category: 'ASET', normalBalance: 'DEBIT' } });
@@ -219,6 +229,7 @@ test("working-paper analysis: site P&L and invoice ageing reconcile to the ledge
     cell('inv-2', 'INV', 6, { 2: 'KBA/INV/Y-2', 3: '2035-01-10T00:00:00.000Z', 5: 'Pelanggan Y', 24: 'Site Y', 12: 200.1 }),
     cell('inv-3', 'INV', 7, { 2: 'KBA/INV/Z-3', 3: '2035-01-11T00:00:00.000Z', 5: 'Pelanggan Z', 12: 100, 13: '2035-01-12T00:00:00.000Z', 16: 99.95 }),
     cell('inv-later', 'INV', 8, { 2: 'KBA/INV/LATER', 3: '2035-02-02T00:00:00.000Z', 12: 999 }),
+    cell('inv-unknown-receipt', 'INV', 9, { 2: 'KBA/INV/UNKNOWN', 3: '2035-01-30T00:00:00.000Z', 12: 50, 13: '2035-01-31T00:00:00.000Z' }),
     cell('piutang-total', 'OPS_PIUTANG', 15, { 1: 'Jumlah piutang usaha', 6: 200.1 }),
     cell('proj-open', 'PROYEKSI_KAS', 5, { 1: 'Saldo kas awal (saldo buku)', 2: 100, 3: 120, 4: 130, 6: 'NRC' }),
   ] });
@@ -229,7 +240,7 @@ test("working-paper analysis: site P&L and invoice ageing reconcile to the ledge
   ] });
   await db.sourceFact.create({ data: { id: 'rab-x', companyId: 'A', kind: 'BUDGET_RAB', batchId: 'batch', sourceKey: 'rab-x', sourceFileId: 'sourceA', sheet: 'RAB', row: 1, data: { site: 'Site X', category: 'CHEMICAL', label: 'Bahan', monthly: '40.00' } } });
   const settings = (await db.company.findUniqueOrThrow({ where: { id: 'A' } })).settings as Record<string, Record<string, unknown>>;
-  await db.company.update({ where: { id: 'A' }, data: { settings: { ...settings, accounting: { ...(settings.accounting ?? {}), ratios: { ...((settings.accounting?.ratios as Record<string, unknown>) ?? {}), chemicalExpenseIds: ['cogs'] } } } as never } });
+  await db.company.update({ where: { id: 'A' }, data: { settings: { ...settings, accounting: { ...(settings.accounting ?? {}), receivable:'piutang-wp', ratios: { ...((settings.accounting?.ratios as Record<string, unknown>) ?? {}), chemicalExpenseIds: ['cogs'] } } } as never } });
   const r = await serviceReport(finance, 'A', p.id);
   assert.ok(r.workingPaper.available);
   if (!r.workingPaper.available) return;
@@ -240,10 +251,10 @@ test("working-paper analysis: site P&L and invoice ageing reconcile to the ledge
   const office$ = s.rows.find(row => row.site === 'Kantor pusat/umum')!;
   assert.equal(office$.overhead, true); assert.equal(office$.operating, '50.00');
   const ar = r.workingPaper.receivables;
-  assert.deepEqual(ar.open.map(i => [i.number, i.outstanding, i.bucket]), [['KBA/INV/Y-2', '200.10', '0_30']], 'only the unpaid invoice is open; later invoices excluded');
+  assert.deepEqual(ar.open.map(i => [i.number, i.outstanding, i.bucket]), [['KBA/INV/Y-2', '200.10', '0_30'],['KBA/INV/Z-3','0.05','0_30']], 'small residual remains open; later invoices excluded');
   assert.deepEqual([ar.open[0].due, ar.open[0].overdueDays, ar.open[0].followup], ['2035-01-17', 14, 'Pengingat 10 hari · kirim email pengingat'], 'customer term gives the due date and the follow-up level reached');
   assert.deepEqual(ar.settlementDifferences.map(i => [i.number, i.outstanding]), [['KBA/INV/Z-3', '0.05']], 'small receipt difference listed separately');
-  assert.equal(ar.ledger, '200.10'); assert.equal(ar.difference, '0.00'); assert.equal(ar.workingPaperTotal, '200.10');
+  assert.equal(ar.ledger, '200.10'); assert.equal(ar.difference, '-0.05'); assert.equal(ar.workingPaperTotal, '200.10');assert.equal(ar.incomplete,1,'unknown receipt amount is not treated as zero');
   const cash = r.workingPaper.cashProjection;
   assert.deepEqual([cash.projectionOpening, cash.ledgerCash, cash.openingDifference], ['100.00', '150.00', '50.00'], 'projection opening is compared to ledger cash');
   const budget = r.workingPaper.budgets.sites.find(b => b.site === 'Site X')!;

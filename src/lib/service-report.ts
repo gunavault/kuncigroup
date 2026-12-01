@@ -20,6 +20,7 @@ export async function serviceReport(actor: Actor, companyId: string, periodId: s
   return db.$transaction(async tx => {
     const period = await tx.fiscalPeriod.findFirstOrThrow({ where: { id: periodId, companyId } }), company = await tx.company.findUniqueOrThrow({ where: { id: companyId } });
     const r = await reports(tx, period.id), config = object(object(company.settings).accounting), asOf = period.endDate.toISOString().slice(0, 10);
+    const ratioConfig = object(config.ratios), review = object(config.ratioMappingReview), mappingReviewed = review.status === "VERIFIED" && review.hash === ratioMappingHash(ratioConfig);
     const planRow = await tx.moduleSetting.findUnique({ where: { companyId_key: { companyId, key: servicePlanKey(period.id) } } });
     const plan = { ...emptyServicePlan(), ...object(planRow?.settings) } as ReturnType<typeof emptyServicePlan>;
     const projects = await tx.masterRecord.findMany({ where: { companyId, kind: "PROJECT" }, select: { id: true, code: true, name: true } });
@@ -47,6 +48,7 @@ export async function serviceReport(actor: Actor, companyId: string, periodId: s
     const workingPaper = await workingPaperAnalysis(tx, companyId, period, r.rows, groups, r.entries.length ? r.cash.ending : null, {
       chemical: Array.isArray(object(object(config).ratios).chemicalExpenseIds) ? (object(object(config).ratios).chemicalExpenseIds as string[]) : [],
       labor: Array.isArray(object(object(config).ratios).laborExpenseIds) ? (object(object(config).ratios).laborExpenseIds as string[]) : [],
+      reviewed: mappingReviewed, receivable: str(config.receivable), payable: str(config.payable),
     });
     const sites = new Map<string, { revenue: bigint; direct: bigint; operating: bigint; profit: bigint }>();
     const allocatedCosts: { projectId: string; accountId: string; value: bigint }[] = [];
@@ -69,18 +71,16 @@ export async function serviceReport(actor: Actor, companyId: string, periodId: s
       }
     }
     const siteRows = [...sites].filter(([, s]) => s.revenue || s.direct || s.operating).map(([id, s]) => ({ id, name: id === "UNALLOCATED" ? "Belum dialokasikan ke site (termasuk saldo awal)" : projects.find(p => p.id === id)!.name, revenue: amount(s.revenue), direct: amount(s.direct), operating: amount(s.operating), profit: amount(s.profit), margin: ratioValue(s.profit, s.revenue, true) }));
-    const ratioConfig = object(config.ratios), review = object(config.ratioMappingReview);
     const categoryValue = (key: string, entries = r.entries) => {
       const ids = ratioConfig[key]; if (!Array.isArray(ids) || !ids.length || ids.some(id => !r.rows.some(a => a.id === id && a.category === "BEBAN"))) return null;
       return entries.reduce((s, e) => s + e.lines.filter(l => ids.includes(l.accountId)).reduce((t, l) => t + signedCents(l.debit) - signedCents(l.credit), 0n), 0n);
     };
-    const mappingReviewed = review.status === "VERIFIED" && review.hash === ratioMappingHash(ratioConfig);
     const labor = categoryValue("laborExpenseIds"), laborRatio = labor === null ? null : ratioValue(labor, signedCents(r.revenue), true);
     const budgets = plan.budgets.map(b => {
       const key = b.category === "LABOR" ? "laborExpenseIds" : "chemicalExpenseIds", total = categoryValue(key), ids = Array.isArray(ratioConfig[key]) ? ratioConfig[key] as string[] : [];
       const actual = total === null || !sites.has(b.projectId) ? null : allocatedCosts.filter(c => c.projectId === b.projectId && ids.includes(c.accountId)).reduce((s, c) => s + c.value, 0n);
       const unallocated = total === null ? null : allocatedCosts.filter(c => c.projectId === "UNALLOCATED" && ids.includes(c.accountId)).reduce((s, c) => s + c.value, 0n);
-      return { ...b, projectName: projects.find(p => p.id === b.projectId)?.name ?? "Proyek perlu dipadankan", actual: actual === null ? null : amount(actual), variance: actual === null || unallocated !== 0n ? null : amount(signedCents(b.amount) - actual), note: actual === null ? "Alokasi proyek atau pemetaan akun biaya belum lengkap." : unallocated !== 0n ? "Aktual hanya bagian teralokasi; masih ada biaya perusahaan yang belum dialokasikan. Sisa anggaran belum dapat dipastikan." : "Aktual dari akun biaya yang ditinjau dan alokasi proyek berbukti." };
+      return { ...b, projectName: projects.find(p => p.id === b.projectId)?.name ?? "Proyek perlu dipadankan", actual: actual === null ? null : amount(actual), variance: actual === null || unallocated !== 0n ? null : amount(signedCents(b.amount) - actual), note: (actual !== null && !mappingReviewed ? "SEMENTARA: klasifikasi biaya belum ditinjau Finance. " : "") + (actual === null ? "Alokasi proyek atau pemetaan akun biaya belum lengkap." : unallocated !== 0n ? "Aktual hanya bagian teralokasi; masih ada biaya perusahaan yang belum dialokasikan. Sisa anggaran belum dapat dipastikan." : "Aktual mengikuti akun terpilih dan alokasi proyek berbukti.") };
     });
     let cash: bigint | null = r.entries.length ? signedCents(r.cash.ending) : null;
     const cashPlans = [...plan.cashPlans].sort((a, b) => a.date.localeCompare(b.date)).map(p => { if (cash !== null) cash += signedCents(p.amount) * (p.direction === "IN" ? 1n : -1n); return { ...p, balance: cash === null ? null : amount(cash), shortfall: cash === null ? null : cash < 0n ? amount(-cash) : "0.00" }; });

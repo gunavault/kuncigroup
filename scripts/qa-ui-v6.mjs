@@ -20,7 +20,6 @@ try {
     const r = await context.request.post(base + '/api/session', { headers: { origin: base }, data: { email: 'admin@kuncigroup.cloud', password } });
     assert.equal(r.status(), 200);
   } else if (existsSync('data/qa-v7-login.json')) {
-    // Local servers with APP_PASSWORD set need a session as well.
     const r = await context.request.post(base + '/api/session', { headers: { origin: base }, data: JSON.parse(readFileSync('data/qa-v7-login.json', 'utf8')) });
     assert.equal(r.status(), 200);
   }

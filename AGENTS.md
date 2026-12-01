@@ -23,6 +23,8 @@ This is the entry point for any coding agent (Claude Code, Codex, Cursor, …). 
 | [LAPORAN_UJI_TUNTAS_V4.md](LAPORAN_UJI_TUNTAS_V4.md) | Reconciliation, missing-data report and module cards |
 | [LAPORAN_DATA_V5.md](LAPORAN_DATA_V5.md) | Master-data v5: evaluation of AI-generated schema/audit docs, proven enrichment, UAT script |
 | [LAPORAN_KEUANGAN_V6.md](LAPORAN_KEUANGAN_V6.md) | v6: working-paper ledger for KBA 2026, reconciliation, management report and dashboards |
+| [LAPORAN_UJI_TUNTAS_V9.md](LAPORAN_UJI_TUNTAS_V9.md) | Current dashboard basis, service-cycle reports, source coverage, QA and handoff |
+| [WORK_PLAN_V9.md](WORK_PLAN_V9.md) | Current release checklist and evidence still pending |
 | [KAJIAN_PARITAS_ODOO_V10.md](KAJIAN_PARITAS_ODOO_V10.md) | v10: Odoo 19 reference — data, menus and capabilities taken over, and remaining gaps |
 
 ## Repository workflow required by the owner
@@ -77,6 +79,9 @@ src/lib/operations/      Module engine
   settings.ts              settings, password change
 src/lib/auth.ts          sessions, scrypt, CSRF origin check, currentActor
 src/lib/roles.ts         ADMIN > DIRECTOR > MANAGER > FINANCE/HR > SUPERVISOR > STAFF > EMPLOYEE, AUDITOR
+src/lib/service-report.ts As-of AR/AP, site profitability, labor, budgets and cash scenarios
+src/lib/service-plans.ts  Evidence-backed versioned drafts, analytic allocation and CaLK; no journal writes
+src/lib/operations/ledger-overview.ts Company ledger KPI basis, independent of imported documents
 src/lib/money.ts         Money as bigint cents. Never use floats for money.
 src/components/          Client UI (workspace, forms, scanner, settings)
 prisma/schema.prisma     Data model. Physical tables are snake_case via @@map (companies, business_records, …)
@@ -214,6 +219,10 @@ curl -s "https://context7.com/api/v2/context?libraryId=/vercel/next.js/v16.4.5&q
 The local copy of the Next.js docs in `node_modules/next/dist/docs/` is authoritative for the exact installed version.
 
 ## Known limits (not bugs)
+
+v9: `_service_plan:<periodId>` stores draft notes/plans in ModuleSetting. Changes invalidate business sign-offs. Only full-company Finance/Admin may save; closed periods are locked. Keep unmapped site balances explicit. Company-wide ledger cards must never leak to branch-scoped roles. Ratio mapping review stamps are server-owned and can only be written by `saveRatioMapping`; the general company form preserves the current mapping/review. Bank period coverage requires explicit Finance confirmation, including zero-net active bank accounts. Same-amount/date matches are candidates, not confirmation. `scripts/stage-source-findings.ts` and `scripts/review-invoice-revision-v7.ts` are dry-run by default, versioned and never post financial records. Do not re-run reviewed bank imports.
+
+30-Nov-2026 handoff: 105 tests and typecheck passed; v9 application build/deploy and public PAT are recorded in WORK_PLAN_V9. PR #2 requests gunavault review and assignment; never merge it yourself. The invoice revision CLI accepts `--current`, `--previous`, `--modified-at` (observed UTC metadata), and `--review-output`; default metadata is the preserved 23-Nov baseline. Latest staged version is 30-Nov. Removed source rows become CONTROL, never cancellations. Exclude personal columns. Report outputs are private under `outputs/erp-review-20261130` and must stay out of git. `scripts/fix-encoding.cjs` is another already-applied one-off patcher: do not run it.
 
 These are out of scope unless the user asks:
 - No integrations yet: Odoo, bank, e-Faktur, payroll, fingerprint machines, IoT, email.
