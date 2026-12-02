@@ -111,7 +111,9 @@ try {
     const sw = await context.request.get(base + '/sw.js');
     assert.equal(sw.status(), 200);
     assert.match(sw.headers()['cache-control'] ?? '', /no-cache/);
-    assert.match(await sw.text(), /startsWith\("\/api\/"\)/, 'API responses are never cached');
+    const worker = await sw.text();
+    assert.match(worker, /startsWith\("\/api\/"\)/, 'API responses are never cached');
+    assert.match(worker, /immutable/, 'only immutable static assets are stored');
     assert.equal((await context.request.get(base + '/offline.html')).status(), 200);
   });
   await context.close();
@@ -122,8 +124,9 @@ try {
   m.on('pageerror', (e) => errors.push(e.message));
   await check('mobile login, home, navigation and service worker at phone size', async () => {
     await m.goto(`${base}/m`);
-    await m.getByRole('heading', { name: 'Kunci ERP Mobile' }).waitFor();
-    if (login) {
+    // A local dev server without APP_PASSWORD signs in as the local admin automatically.
+    await m.getByRole('heading', { name: /^(Kunci ERP Mobile|Halo, .*)$/ }).first().waitFor();
+    if (login && await m.getByRole('heading', { name: 'Kunci ERP Mobile' }).isVisible()) {
       await m.getByLabel('Email atau nama pengguna').fill(login.email);
       await m.getByLabel('Kata sandi').fill(login.password);
       await m.getByRole('button', { name: 'Masuk' }).click();

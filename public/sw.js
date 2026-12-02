@@ -1,8 +1,9 @@
 // Kunci ERP mobile service worker (scope /m).
 // - Page navigations: network first; when the network is down the offline page is shown.
-// - Hashed static assets (/_next/static) and icons: cache first.
+// - Static assets: served from cache when present; only responses the server marks `immutable`
+//   (content-hashed production bundles) are stored, so development builds never go stale.
 // - API responses and other data are never cached (they are private and must stay current).
-const VERSION = "kunci-m-v12-1";
+const VERSION = "kunci-m-v12-2";
 const OFFLINE = "/offline.html";
 
 self.addEventListener("install", (event) => {
@@ -30,7 +31,7 @@ self.addEventListener("fetch", (event) => {
         const hit = await cache.match(request);
         if (hit) return hit;
         const response = await fetch(request);
-        if (response.ok) cache.put(request, response.clone());
+        if (response.ok && /\bimmutable\b/.test(response.headers.get("cache-control") ?? "")) cache.put(request, response.clone());
         return response;
       }),
     );
