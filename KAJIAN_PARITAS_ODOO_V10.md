@@ -34,6 +34,10 @@ ERP sudah mencakup semua aplikasi Odoo yang terpasang (Discuss, Cash Advance, Sa
 - **Dokumen tidak pernah diposting.** Dokumen masuk sebagai IMPORTED, atau CANCELLED bila batal di Odoo. Baris negatif Odoo (potongan) disimpan sebagai `sourceAdjustments` karena baris dokumen ERP tidak boleh negatif.
 - **NPWP** hanya disalin bila 15/16/22 digit. Status PKP hanya bila NPWP valid.
 - **Partner perorangan** hanya diambil namanya, tanpa kontak.
+- **Production:**
+  - Impor diterapkan pada 2 Desember 2026 setelah backup privat.
+  - Berkas input dihapus dari VM setelah impor.
+  - Tidak ada jurnal maupun mutasi stok yang terbentuk. Bukti verifikasinya ada di [WORK_PLAN_V11.md](WORK_PLAN_V11.md).
 
 ## Yang sengaja tidak diimpor
 

@@ -1,6 +1,6 @@
 # Rencana penyelesaian dashboard dan siklus akuntansi jasa
 
-25 November 2026. Melanjutkan perubahan v7/v8 dari agent lain dan perbaikan kontrol v8.1 dalam branch `codex/v8-1-audit-reconciliation`.
+25 November 2026. Melanjutkan perubahan v7/v8 dari agent lain dan perbaikan kontrol v8.1 dalam branch `codex/v9-dashboard-service-cycle`.
 
 ## Temuan yang sudah dibuktikan
 
@@ -20,16 +20,20 @@
 6. Perbarui rekap kekosongan Excel/PPT berdasarkan snapshot cloud terbaru. Jaga data privat di luar Git publik.
 7. Push kode dan PR untuk `gunavault`, deploy pada VM existing dengan backup, PAT dan uji restore terpisah. Sinkronkan workspace lokal tanpa menimpa perubahan lain.
 
-## Status 25 November 2026 (diambil alih dan diselesaikan)
+## Checklist bukti rilis
 
-Pekerjaan Codex yang belum di-commit disalin utuh ke worktree terpisah (`feat/v9-service-reporting`, commit snapshot pertama) tanpa mengubah folder kerja Codex.
+- [x] Periksa main dan baseline cloud awal; pemeriksaan ulang mendeteksi tambahan cloud yang belum di Git. Source tambahan disalin sebagai snapshot privat dan digabung tanpa mereset baseline.
+- [x] Pertahankan analisis site/register/proyeksi kertas kerja, RAB tender dan neraca saldo penutup agent lain. Koreksi perlakuan sisa piutang kecil, penerimaan kosong, presisi uang dan cakupan sumber.
+- [x] Sinkronkan delapan baris ringkasan RAB cloud ke lokal sebagai sumber saja. Tidak ada jurnal yang dibentuk.
+- [x] 104 pengujian otomatis, typecheck dan build gabungan lulus. QA v9 enam kelompok lokal dan QA kertas kerja tujuh kelompok lulus, termasuk penutup proyeksi. Tidak ada sign-off Finance/Direksi yang dibuat.
+- [x] Verifikasi 30 November: 105 pengujian otomatis dan typecheck lulus; empat skrip PAT cloud lulus 22 kelompok. Revisi invoice 30 November dibandingkan dengan 23 November, lalu distage tanpa posting.
+- [x] Periksa ulang enam workbook asli dengan audit independen dan 12 dokumen sumber/pendukung yang tersedia.
+- [x] Push source, buka PR #2 dan verifikasi reviewer/assignee `gunavault`.
+- [x] Backup, deploy source gabungan pada VM existing, lalu stage revisi/temuan sumber tanpa posting. Layanan aplikasi/nginx aktif.
+- [x] PAT publik, verifikasi keseimbangan/cakupan dan restore ke database sementara. Hash jurnal POSTED tidak berubah akibat refresh sumber.
+- [x] Rekap Excel 7 lembar dan PPT 14 slide dibuat dari audit cloud 30 November, di luar Git publik. Struktur, filter, rumus ringkasan dan tabel editable diverifikasi; seluruh tampilan dirender.
+- [x] Root workspace lokal tersinkron pada branch rilis; source data terbaru tersedia lokal. Handoff ada di AGENTS, laporan dan runbook.
 
-| Butir | Status |
-|---|---|
-| 1. Sumber kartu dashboard | Selesai: saldo buku besar untuk pendapatan, piutang dan kasbon; nol terbukti diberi dasar; register impor dan stok sumber dijelaskan |
-| 2. Bukti Drive terbaru | Kertas kerja (INV, OPS_PIUTANG, OPS_UTANG, PROYEKSI_KAS, UJI_PAYROLL, atribusi site JURNAL) dan RAB tender KLHK & Skadron 17 dipakai. RAB GOR belum: strukturnya tidak dapat diurai andal, perlu ekstraksi Finance. Workbook kasbon tidak memuat pertanggungjawaban |
-| 3. Kebutuhan kajian | Aging AR/AP terekonsiliasi; profit per site = buku besar; rasio tenaga kerja (sementara); budget vs aktual RAB; proyeksi kas talangan; CaLK & kerangka pelaporan (Codex); panduan jurnal penyesuaian (Codex); neraca saldo sebelum/sesudah penyesuaian dan neraca saldo penutup |
-| 4. Rekonsiliasi bank & tinjauan pemetaan | Kontrol v8 dipertahankan; rasio tampil SEMENTARA sampai Finance meninjau |
-| 5. Uji | typecheck; 103/103 test; build produksi; QA lokal v9 7/7, v8 4/4, v7 5/5, v6 7/7 |
-| 6. Rekap kekosongan Excel/PPT | Belum diperbarui |
-| 7. Deploy | Selesai 25 Nov 2026 (rilis `v9-122ac95`) atas persetujuan pemilik: cek drift bersih, backup pra/pasca rilis OK, 103/103 test di VM, build lulus; RAB KLHK & Skadron 17 diimpor sebagai data sumber; usulan pemetaan rasio diperbarui (status tetap usulan, belum ada tinjauan Finance yang ditimpa); PAT publik read-only v9 7/7, v8 4/4, v7 5/5, v6 7/7. Tidak ada jurnal yang diposting |
+Klarifikasi sumber: jurnal tidak memiliki alokasi cabang/proyek ERP, tetapi kolom site kertas kerja tersedia dan kini digunakan pada panel analisis sumber. Panel tersebut tidak dijumlahkan dengan alokasi proyek ERP. Rasio berbasis usulan ditandai SEMENTARA sampai Finance meninjau, dan data yang tidak tersedia tetap memiliki alasan.
+
+Status penutupan pekerjaan teknis tidak menyatakan kelengkapan bukti bisnis. Finance/HR/Logistik masih perlu menyelesaikan daftar temuan privat, konfirmasi saldo, stok fisik, kerangka/CaLK dan persetujuan bisnis. Tidak ada nilai yang direka untuk menghilangkan nol dan tidak ada sign-off bisnis oleh agent.

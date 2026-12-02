@@ -69,12 +69,14 @@ Jalankan cadangan dan uji pemulihan tanpa menimpa database utama:
 
 ```bash
 sudo /usr/local/sbin/kunci-backup
-sudo bash /srv/kunci/app/deploy/verify-restore-v2.sh
+sudo bash /srv/kunci/app/deploy/verify-restore-current.sh
 ```
 
 Untuk pemulihan bencana, gunakan akun Google Cloud berwenang membaca bucket, unduh paket, verifikasi SHA256SUMS, pulihkan database ke database kosong dan unggahan ke direktori yang dilindungi. Buat kredensial database/runtime baru; password akun aplikasi tetap dari hash dalam database. Jalankan migrasi yang sesuai versi, periksa jumlah master/dokumen/sumber dan keseimbangan jurnal sebelum membuka layanan. Jangan menjalankan `pg_restore --clean` terhadap database utama tanpa rencana pemulihan yang disetujui.
 
 Uji restore rilis ini membuktikan paket lokal identik dengan objek tersimpan melalui checksum unggahan dan dapat memulihkan database/lampiran. Ini belum merupakan simulasi pemulihan VM/region penuh atau bukti RTO/RPO tertentu.
+
+Saat menyalin sumber privat dari Windows, pastikan direktori induk hasil ekstraksi juga dapat diakses akun `kunci`: pemilik `kunci:kunci`, direktori mode700 dan file mode600. Jangan hanya mengubah pemilik file. Paket source code dan input privat tetap terpisah. Revisi invoice dapat diperiksa dengan `scripts/review-invoice-revision-v7.ts --current <xlsx-baru> --previous <xlsx-lama> --modified-at <timestamp-UTC-dari-Drive> --review-output data/<hasil>.json`; bawaan dry-run. Setelah penerapan yang disetujui, bandingkan hash jurnal sebelum/sesudah, buat audit di server, backup dan uji `verify-restore-current.sh`. Pindahkan hanya laporan temuan/rekap yang diperlukan; snapshot mentah produksi tetap di server.
 
 ## Biaya
 

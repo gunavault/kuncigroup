@@ -213,6 +213,9 @@ export async function manageSettings(actor: Actor, input: unknown) {
       companyId,
       async (tx) => {
         if (d.settings) {
+          const current = object((await tx.company.findUniqueOrThrow({ where: { id: companyId } })).settings);
+          const accounting = object(current.accounting);
+          d.settings = { ...current, ...d.settings, accounting: { ...accounting, ...object(d.settings.accounting), ratios: accounting.ratios ?? {}, ratioMappingReview: accounting.ratioMappingReview ?? null } };
           if (d.settings.approval !== undefined)
             d.settings.approval = normalizeApprovalSettings(
               d.settings.approval,

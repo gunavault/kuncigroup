@@ -20,6 +20,7 @@ const Reconcile = ({ items }: { items: [string, string | null][] }) => (
 /** Working-paper evidence for each tab of the service-cycle report (read-only, with sheet/row references). */
 export function WorkingPaperPanels({ tab, data }: { tab: string; data: Analysis }) {
   const [showDiff, setShowDiff] = useState(false);
+  const [invoiceQuery, setInvoiceQuery] = useState(""), [siteQuery, setSiteQuery] = useState("");
   if (tab === "aging") {
     const ar = data.receivables, ap = data.payables;
     return (
@@ -28,10 +29,11 @@ export function WorkingPaperPanels({ tab, data }: { tab: string; data: Analysis 
           <div className="panel-heading">
             <div>
               <h2>Umur piutang dari register invoice (kertas kerja)</h2>
-              <p>{ar.note} Rata-rata hari tagih invoice yang sudah dibayar: {ar.averageCollectionDays ?? "–"} hari.</p>
+              <p>{ar.note} Rata-rata jeda penerimaan yang tercatat: {ar.averageCollectionDays ?? "–"} hari. Baris belum lengkap: {ar.incomplete}.</p>
             </div>
           </div>
           <Reconcile items={[["Saldo buku besar " + ar.ledgerAccounts.join(", "), ar.ledger], ["Invoice terbuka (register INV)", ar.total], ["Selisih buku − register", ar.difference]]} />
+          <div className="service-filters"><label>Cari invoice sumber<input value={invoiceQuery} onChange={e => setInvoiceQuery(e.target.value)} placeholder="Nomor, pelanggan atau site" /></label></div>
           <div className="table-scroll">
             <table>
               <thead><tr><th>Umur sejak invoice</th><th className="num">Jumlah invoice</th><th className="num">Saldo</th></tr></thead>
@@ -42,7 +44,7 @@ export function WorkingPaperPanels({ tab, data }: { tab: string; data: Analysis 
             <table>
               <thead><tr><th>Invoice</th><th>Tanggal</th><th>Pelanggan</th><th>Site</th><th className="num">Neto tagihan</th><th className="num">Diterima</th><th className="num">Saldo</th><th className="num">Umur (hari)</th><th>Jatuh tempo</th><th className="num">Lewat (hari)</th><th>Tingkat penagihan</th><th>Sumber</th></tr></thead>
               <tbody>
-                {ar.open.map((i) => (
+                {ar.open.filter(i => `${i.number} ${i.customer} ${i.site}`.toLocaleLowerCase("id").includes(invoiceQuery.toLocaleLowerCase("id"))).map((i) => (
                   <tr key={i.row}><td>{i.number}</td><td>{i.date}</td><td>{i.customer}</td><td>{i.site}</td><td className="num">{money(i.net)}</td><td className="num">{money(i.received)}</td><td className="num strong">{money(i.outstanding)}</td><td className="num">{i.days}</td><td title={i.dueBasis}>{i.due ?? "Belum ada termin"}</td><td className="num">{i.overdueDays === null ? "–" : Math.max(0, i.overdueDays)}</td><td>{i.followup ?? "–"}</td><td>INV baris {i.row}</td></tr>
                 ))}
               </tbody>
@@ -51,7 +53,7 @@ export function WorkingPaperPanels({ tab, data }: { tab: string; data: Analysis 
           </div>
           {ar.settlementDifferences.length > 0 && (
             <p className="note">
-              {ar.settlementDifferences.length} invoice memiliki selisih pelunasan kecil (neto {money(ar.settlementDifferenceTotal)}).{" "}
+              {ar.settlementDifferences.length} invoice memiliki selisih kecil yang tetap masuk saldo terbuka (neto {money(ar.settlementDifferenceTotal)}).{" "}
               <button className="trace-link" onClick={() => setShowDiff(!showDiff)}>{showDiff ? "Sembunyikan" : "Tampilkan rincian"}</button>
             </p>
           )}
@@ -99,11 +101,12 @@ export function WorkingPaperPanels({ tab, data }: { tab: string; data: Analysis 
             <p>{s.note} Selisih terhadap laba/rugi buku besar: {money(s.difference)}.</p>
           </div>
         </div>
+        <div className="service-filters"><label>Cari site sumber<input value={siteQuery} onChange={e => setSiteQuery(e.target.value)} /></label></div>
         <div className="table-scroll">
           <table>
             <thead><tr><th>Site</th><th className="num">Pendapatan</th><th className="num">Beban langsung jasa</th><th className="num">Laba kotor</th><th className="num">Margin kotor</th><th className="num">Beban usaha</th><th className="num">Laba (rugi)</th><th className="num">Baris jurnal</th></tr></thead>
             <tbody>
-              {s.rows.map((x) => (
+              {s.rows.filter(x => x.site.toLocaleLowerCase("id").includes(siteQuery.toLocaleLowerCase("id"))).map((x) => (
                 <tr key={x.site}><td>{x.site}{x.overhead ? " (biaya bersama)" : ""}</td><td className="num">{money(x.revenue)}</td><td className="num">{money(x.direct)}</td><td className="num">{money(x.grossProfit)}</td><td className="num">{x.grossMargin === null ? "–" : `${x.grossMargin.toLocaleString("id-ID")}%`}</td><td className="num">{money(x.operating)}</td><td className="num strong">{money(x.profit)}</td><td className="num">{x.lines}</td></tr>
               ))}
             </tbody>
@@ -124,7 +127,7 @@ export function WorkingPaperPanels({ tab, data }: { tab: string; data: Analysis 
         <div className="table-scroll">
           <table>
             <thead><tr><th>Uraian</th><th className="num">Nilai</th><th>Dasar</th><th>Sumber</th></tr></thead>
-            <tbody>{data.laborTest.rows.map((x) => <tr key={x.row}><td>{x.label}</td><td className="num">{x.ratio ? `${(Number(x.value) * 100).toLocaleString("id-ID", { maximumFractionDigits: 2 })}%` : money(x.value)}</td><td>{x.basis}</td><td>UJI_PAYROLL baris {x.row}</td></tr>)}</tbody>
+            <tbody>{data.laborTest.rows.map((x) => <tr key={x.row}><td>{x.label}</td><td className="num">{x.ratio ? `${(x.ratioValue * 100).toLocaleString("id-ID", { maximumFractionDigits: 2 })}%` : money(x.value)}</td><td>{x.basis}</td><td>UJI_PAYROLL baris {x.row}</td></tr>)}</tbody>
           </table>
         </div>
       </section>
@@ -132,13 +135,13 @@ export function WorkingPaperPanels({ tab, data }: { tab: string; data: Analysis 
   if (tab === "budget")
     return (
       <section className="panel" aria-label="Anggaran RAB per site">
-        <div className="panel-heading"><div><h2>Anggaran RAB tender vs realisasi per site</h2><p>{data.budgets.note}</p></div></div>
+        <div className="panel-heading"><div><h2>Perbandingan indikatif RAB tender dan biaya site</h2><p>{data.budgets.note}</p></div></div>
         {data.budgets.sites.map((b) => (
           <div key={b.site} className="table-scroll">
             <h3 className="wp-site-title">{b.site} · {b.months} bulan ditagihkan s.d. {data.asOf}</h3>
             <table>
               <thead><tr><th>Kelompok</th><th>Pos RAB</th><th className="num">RAB / bulan</th><th className="num">Anggaran periode</th><th className="num">Realisasi</th><th className="num">Sisa anggaran</th><th className="num">Serapan</th><th>Akun realisasi</th></tr></thead>
-              <tbody>{b.rows.map((r) => <tr key={r.key}><td>{r.label}</td><td>{r.items.join("; ")}</td><td className="num">{money(r.monthly)}</td><td className="num">{money(r.budget)}</td><td className="num">{money(r.actual)}</td><td className="num strong">{money(r.variance)}</td><td className="num">{r.usage === null ? "–" : `${r.usage.toLocaleString("id-ID")}%`}</td><td>{r.accounts.join(", ") || r.note}</td></tr>)}</tbody>
+              <tbody>{b.rows.map((r) => <tr key={r.key}><td>{r.label}</td><td>{r.items.join("; ")}</td><td className="num">{money(r.monthly)}</td><td className="num">{money(r.budget)}</td><td className="num">{money(r.actual)}</td><td className="num strong">{money(r.variance)}</td><td className="num">{r.usage === null ? "–" : `${r.usage.toLocaleString("id-ID")}%`}</td><td>{r.accounts.join(", ")} {r.note}</td></tr>)}</tbody>
             </table>
           </div>
         ))}

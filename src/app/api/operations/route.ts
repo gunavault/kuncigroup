@@ -18,6 +18,7 @@ import {
 import { operationSnapshot } from "@/lib/operations/read";
 import { moduleMiniDashboard } from "@/lib/operations/mini-dashboard";
 import { managementReport } from "@/lib/management-report";
+import { kpiBoard, saveKpiRealization, saveKpiPolicy } from "@/lib/kpi-board";
 import { bankReconciliation } from "@/lib/bank-reconciliation";
 import { finalizationStatus, updateFinalization, finalizationPermissions } from "@/lib/finalization";
 import {
@@ -56,6 +57,8 @@ export async function GET(req: Request) {
     }
     if (p.get("view") === "bank-reconciliation")
       return NextResponse.json(await bankReconciliation(actor, companyId, p.get("period") ?? "", p.get("account") || undefined), { headers: { "Cache-Control": "no-store" } });
+    if (p.get("view") === "kpi")
+      return NextResponse.json(await kpiBoard(actor, companyId, { month: p.get("month") || undefined, module: p.get("module") || undefined }), { headers: { "Cache-Control": "no-store" } });
     if (p.get("view") === "management-report") {
       authorizeCompany(actor, companyId, ["ADMIN", "FINANCE", "MANAGER", "AUDITOR"]);
       if (allowedBranches(actor, companyId).length)
@@ -154,7 +157,9 @@ export async function POST(req: Request) {
     if (actor.mustChangePassword && action !== "password")
       throw new AccessError("Ganti kata sandi awal terlebih dahulu.", 428);
     let result;
-    if (action === "finalization") {
+    if (action === "kpi") result = await saveKpiRealization(actor, { ...object(body.data), companyId });
+    else if (action === "kpiPolicy") result = await saveKpiPolicy(actor, { ...object(body.data), companyId });
+    else if (action === "finalization") {
       authorizeCompany(actor, companyId, ["ADMIN", "FINANCE", "MANAGER"]);
       if (allowedBranches(actor, companyId).length)
         throw new AccessError("Finalisasi memerlukan akses seluruh perusahaan.");

@@ -12,6 +12,7 @@
 import { Prisma } from "@prisma/client";
 import { amount, signedCents } from "./money";
 import { groupOf } from "./management-report";
+import { safeEvidenceUrl } from "./financial-trace";
 import { dueDate, followupLevel, normalizeName, type PaymentTermBasis } from "./commercial-terms";
 
 type Tx = Prisma.TransactionClient;
@@ -21,26 +22,30 @@ const cellsOf = (d: unknown) => obj(obj(d).cells);
 /** Workbook numbers arrive as JS numbers or numeric strings; empty and non-numeric stay null. */
 export function sourceCents(v: unknown): bigint | null {
   if (v === null || v === undefined || v === "") return null;
-  const n = typeof v === "number" ? v : Number(String(v).replace(/,/g, ""));
-  return Number.isFinite(n) ? BigInt(Math.round(n * 100)) : null;
+  const text = String(v).trim();
+  if (!/^-?(?:\d+|\d{1,3}(?:,\d{3})+)(?:\.\d+)?$/.test(text)) return null;
+  const [whole, fraction = ""] = text.replace(/^-/, "").replaceAll(",", "").split(".");
+  return (text.startsWith("-") ? -1n : 1n) * (BigInt(whole) * 100n + BigInt(fraction.slice(0, 2).padEnd(2, "0")) + (Number(fraction[2] ?? "0") >= 5 ? 1n : 0n));
 }
 const isoDay = (v: unknown) => {
   const s = String(v ?? "");
-  return /^\d{4}-\d{2}-\d{2}/.test(s) ? s.slice(0, 10) : null;
+  const day = s.slice(0, 10);
+  return /^\d{4}-\d{2}-\d{2}(?:$|T)/.test(s) && !Number.isNaN(Date.parse(day)) && new Date(day).toISOString().slice(0, 10) === day ? day : null;
 };
 export function ageSinceInvoice(invoiceDate: string, asOf: string) {
+  if (!isoDay(invoiceDate) || !isoDay(asOf) || invoiceDate > asOf) return { days: null, bucket: "UNKNOWN" };
   const days = Math.floor((Date.parse(asOf) - Date.parse(invoiceDate)) / 86400000);
   return { days, bucket: days <= 30 ? "0_30" : days <= 60 ? "31_60" : days <= 90 ? "61_90" : "OVER_90" };
 }
 const pct = (part: bigint, whole: bigint) => (whole === 0n ? null : Number((part * 10000n) / whole) / 100);
 
-export async function workingPaperAnalysis(tx: Tx, companyId: string, period: { id: string; startDate: Date; endDate: Date }, rows: Row[], groups: Map<string, string>, ledgerCash: string | null = null, mapping: { chemical: string[]; labor: string[] } = { chemical: [], labor: [] }) {
+export async function workingPaperAnalysis(tx: Tx, companyId: string, period: { id: string; startDate: Date; endDate: Date }, rows: Row[], groups: Map<string, string>, ledgerCash: string | null = null, mapping: { chemical: string[]; labor: string[]; reviewed?: boolean; receivable?: string; payable?: string } = { chemical: [], labor: [] }) {
   const asOf = period.endDate.toISOString().slice(0, 10);
-  const facts = await tx.$queryRaw<{ site: string | null; code: string; debit: string | null; credit: string | null }[]>(Prisma.sql`
-    SELECT f.data->>'13' AS site, f.data->>'accountCode' AS code, f.debit::text AS debit, f.credit::text AS credit
+  const facts = await tx.$queryRaw<{ site: string | null; code: string; debit: string | null; credit: string | null; sourceFileId: string }[]>(Prisma.sql`
+    SELECT f.data->>'13' AS site, f.data->>'accountCode' AS code, f.debit::text AS debit, f.credit::text AS credit, f."sourceFileId"
     FROM source_facts f JOIN journal_entries e ON e.id = f.data->'ledger'->>'journalId'
     WHERE f."companyId"=${companyId} AND f.kind='FINANCIAL_JOURNAL' AND e.company_id=${companyId} AND e.fiscal_period_id=${period.id}
-      AND e.status='POSTED' AND e.type<>'CLOSING' AND f.data->>'accountCode' ~ '^[4-9]'`);
+      AND e.status='POSTED' AND e.type<>'CLOSING'`);
   if (!facts.length) return { available: false as const, asOf, note: "Periode ini tidak dibukukan dari kertas kerja." };
   const category = new Map(rows.map((r) => [r.code, r.category]));
 
@@ -86,22 +91,25 @@ export async function workingPaperAnalysis(tx: Tx, companyId: string, period: { 
   const ledgerProfit = ledgerPl.revenue - ledgerPl.direct - ledgerPl.operating + ledgerPl.other - ledgerPl.tax;
 
   // Receivable ageing from the invoice register.
-  const sheet = (name: string) => tx.sourceFact.findMany({ where: { companyId, sheet: name }, orderBy: { row: "asc" }, select: { id: true, row: true, data: true, sourceFileId: true } });
+  const sourceIds = [...new Set(facts.map(f => f.sourceFileId))];
+  const sources = (await tx.sourceFile.findMany({ where: { id: { in: sourceIds }, companyId }, select: { id: true, name: true, url: true } })).map(s => ({ ...s, url: safeEvidenceUrl(s.url) }));
+  const sheet = (name: string) => tx.sourceFact.findMany({ where: { companyId, sourceFileId: { in: sourceIds }, sheet: name }, orderBy: { row: "asc" }, select: { id: true, row: true, data: true, sourceFileId: true } });
   const [inv, utang, proyeksi, payroll, piutang] = await Promise.all([sheet("INV"), sheet("OPS_UTANG"), sheet("PROYEKSI_KAS"), sheet("UJI_PAYROLL"), sheet("OPS_PIUTANG")]);
   const invoices = inv
     .map((f) => ({ f, c: cellsOf(f.data) }))
     .filter(({ c }) => /INV/i.test(String(c["2"] ?? "")) && isoDay(c["3"]) && isoDay(c["3"])! <= asOf)
     .map(({ f, c }) => {
       const net = sourceCents(c["12"]), receivedOn = isoDay(c["13"]), receivedAmount = sourceCents(c["16"]) ?? sourceCents(c["15"]);
-      const received = receivedOn && receivedOn <= asOf ? (receivedAmount ?? 0n) : 0n;
-      const outstanding = net === null ? null : net - received;
+      const received = receivedOn && receivedOn <= asOf ? receivedAmount : !receivedOn && receivedAmount !== null && receivedAmount !== 0n ? null : 0n;
+      const outstanding = net === null || received === null ? null : net - received;
       const age = ageSinceInvoice(isoDay(c["3"])!, asOf);
       return {
         row: f.row, number: String(c["2"]).trim(), date: isoDay(c["3"])!, customer: String(c["5"] ?? ""), site: String(c["24"] ?? c["6"] ?? ""),
-        net: net === null ? null : amount(net), receivedOn: receivedOn && receivedOn <= asOf ? receivedOn : null, received: amount(received),
+        net: net === null ? null : amount(net), receivedOn: receivedOn && receivedOn <= asOf ? receivedOn : null, received: received === null ? null : amount(received),
         outstanding: outstanding === null ? null : amount(outstanding), days: age.days, bucket: age.bucket, withholding: String(c["11"] ?? ""),
       };
     });
+  // Small differences are highlighted but remain open until an authorized, evidenced settlement.
   // Due dates from the customer's payment term (partner master) and the follow-up level reached.
   const [partnerMasters, termMasters, levelMasters] = await Promise.all([
     tx.masterRecord.findMany({ where: { companyId, kind: "PARTNER" }, select: { id: true, name: true, data: true } }),
@@ -129,16 +137,14 @@ export async function workingPaperAnalysis(tx: Tx, companyId: string, period: { 
     return { ...i, due, dueBasis: `Termin ${term.name}`, overdueDays: overdue, followup: level ? `${level.name}${level.action ? ` · ${level.action}` : ""}` : overdue > 0 ? "Lewat jatuh tempo (belum mencapai tingkat penagihan)" : null };
   };
 
-  // A receipt that differs from the invoice by less than Rp1.000 or 1% (rounding, bank charges, short-paid
-  // withholding) is a settlement difference, not an open receivable; it stays listed separately.
   const residual = (i: (typeof invoices)[number]) => {
     const o = signedCents(i.outstanding ?? "0"), n = signedCents(i.net ?? "0"), abs = o < 0n ? -o : o;
     return Boolean(i.receivedOn) && (abs < 100000n || abs * 100n < n);
   };
   const withBalance = invoices.filter((i) => i.outstanding !== null && signedCents(i.outstanding) !== 0n);
-  const open = withBalance.filter((i) => !residual(i)).map(withDue), differences = withBalance.filter(residual);
+  const open = withBalance.map(withDue), differences = withBalance.filter(residual);
   const sumOf = (xs: { outstanding: string | null }[]) => xs.reduce((s, x) => s + signedCents(x.outstanding ?? "0"), 0n);
-  const receivableAccounts = rows.filter((r) => r.category === "ASET" && /piutang (usaha|dagang)/i.test(r.name) && signedCents(r.net) !== 0n);
+  const receivableAccounts = rows.filter((r) => r.category === "ASET" && r.id === mapping.receivable);
   const ledgerAr = receivableAccounts.reduce((s, r) => s + signedCents(r.net), 0n);
   const piutangTotal = piutang.map((p) => cellsOf(p.data)).find((c) => /jumlah piutang usaha/i.test(String(c["1"] ?? "")));
   const collected = invoices.filter((i) => i.receivedOn);
@@ -147,10 +153,12 @@ export async function workingPaperAnalysis(tx: Tx, companyId: string, period: { 
   // Payables outstanding schedule (detail rows have a vendor and a TRS row reference).
   const payables = utang
     .map((f) => ({ f, c: cellsOf(f.data) }))
-    .filter(({ c }) => isoDay(c["3"]) && sourceCents(c["4"]) !== null)
+    .filter(({ c }) => isoDay(c["3"]) && isoDay(c["3"])! <= asOf && sourceCents(c["4"]) !== null)
     .map(({ f, c }) => ({ row: f.row, description: String(c["1"] ?? ""), vendor: String(c["2"] ?? ""), date: isoDay(c["3"])!, balance: amount(sourceCents(c["4"])!), account: String(c["5"] ?? ""), site: String(c["6"] ?? ""), treasuryRow: String(c["7"] ?? "") }));
-  const payableSummary = utang.map((f) => ({ row: f.row, c: cellsOf(f.data) })).filter(({ c, row }) => row < 14 && c["1"] && !isoDay(c["3"])).map(({ row, c }) => ({ row, group: String(c["1"]), count: Number(c["2"] ?? 0), total: amount(sourceCents(c["3"]) ?? 0n), buckets: [c["4"], c["5"], c["6"], c["7"]].map((v) => amount(sourceCents(v) ?? 0n)) }));
-  const ledgerAp = rows.filter((r) => r.category === "KEWAJIBAN" && /(hutang|utang) (dagang|usaha|operasional)/i.test(r.name)).reduce((s, r) => s - signedCents(r.net), 0n);
+  const nullableMoney = (value: unknown) => { const n = sourceCents(value); return n === null ? null : amount(n); };
+  const payableSummary = utang.map((f) => ({ row: f.row, c: cellsOf(f.data) })).filter(({ c, row }) => row < 14 && c["1"] && !isoDay(c["3"])).map(({ row, c }) => ({ row, group: String(c["1"]), count: c["2"] === null || c["2"] === undefined || c["2"] === "" || !/^\d+$/.test(String(c["2"])) ? null : Number(c["2"]), total: nullableMoney(c["3"]), buckets: [c["4"], c["5"], c["6"], c["7"]].map(nullableMoney) }));
+  const payableAccount = rows.find(r => r.category === "KEWAJIBAN" && r.id === mapping.payable);
+  const ledgerAp = payableAccount ? -signedCents(payableAccount.net) : null;
 
   // Cash projection: columns 2–4 are the three months after the ledger date, 5 the total.
   const months = [1, 2, 3].map((i) => {
@@ -166,14 +174,14 @@ export async function workingPaperAnalysis(tx: Tx, companyId: string, period: { 
   const laborTest = payroll
     .map((f) => ({ row: f.row, c: cellsOf(f.data) }))
     .filter(({ c }) => String(c["1"] ?? "").trim() && sourceCents(c["11"]) !== null)
-    .map(({ row, c }) => ({ row, label: String(c["1"]).trim(), value: amount(sourceCents(c["11"])!), basis: String(c["12"] ?? ""), ratio: Math.abs(Number(c["11"])) < 1 }));
+    .map(({ row, c }) => ({ row, label: String(c["1"]).trim(), value: amount(sourceCents(c["11"])!), basis: String(c["12"] ?? ""), ratio: /rasio|ratio|persen|%|tarif/i.test(String(c["1"])), ratioValue: Number(c["11"]) }));
 
   // Tender budget (RAB) per site versus actual costs booked to that site. Budget months = months invoiced to the
   // site up to the report date (from the invoice register); actual accounts come from the reviewed/proposed mapping.
   const rab = await tx.sourceFact.findMany({ where: { companyId, kind: "BUDGET_RAB" }, orderBy: [{ sourceFileId: "asc" }, { row: "asc" }], select: { row: true, data: true, sourceFileId: true } });
   const codeOf = new Map(rows.map((r) => [r.id, r.code]));
   const accountCodes = (ids: string[]) => ids.map((id) => codeOf.get(id)).filter((c): c is string => Boolean(c));
-  const actualFor = (site: string, codes: string[]) => (codes.length ? facts.filter((f) => (f.site?.trim() ?? "") === site && codes.includes(f.code)).reduce((s, f) => s + signedCents(f.debit ?? "0") - signedCents(f.credit ?? "0"), 0n) : null);
+  const actualFor = (site: string, codes: string[]) => { const matches = facts.filter(f => (f.site?.trim() ?? "") === site && codes.includes(f.code)); return matches.length ? matches.reduce((s, f) => s + signedCents(f.debit ?? "0") - signedCents(f.credit ?? "0"), 0n) : null; };
   const budgetSites = [...new Set(rab.map((r) => String(obj(r.data).site)))];
   const groupsDef = [
     { key: "MATERIAL", label: "Bahan, chemical & perlengkapan habis pakai", categories: ["CHEMICAL", "CONSUMABLE"], codes: accountCodes(mapping.chemical) },
@@ -189,12 +197,13 @@ export async function workingPaperAnalysis(tx: Tx, companyId: string, period: { 
         .map((g) => {
           const items = lines.filter((l) => g.categories.includes(String(obj(l.data).category)));
           if (!items.length) return null;
-          const monthly = items.reduce((s, l) => s + signedCents(String(obj(l.data).monthly)), 0n), budget = monthly * BigInt(months);
+          const monthlyValues = items.map(l => sourceCents(obj(l.data).monthly));
+          const monthly = monthlyValues.some(v => v === null) ? null : monthlyValues.reduce<bigint>((s, v) => s + v!, 0n), budget = monthly !== null && months > 0 ? monthly * BigInt(months) : null;
           const actual = actualFor(site, g.codes);
           return {
-            key: g.key, label: g.label, items: items.map((l) => String(obj(l.data).label)), monthly: amount(monthly), budget: amount(budget),
-            actual: actual === null ? null : amount(actual), variance: actual === null ? null : amount(budget - actual), usage: actual === null ? null : pct(actual, budget),
-            accounts: g.codes, note: actual === null ? (g.key === "EQUIPMENT" ? "Biaya sewa/mesin per site tidak dipisahkan pada akun kertas kerja." : "Akun realisasi belum dipetakan.") : null,
+            key: g.key, label: g.label, items: items.map((l) => String(obj(l.data).label)), monthly: monthly === null ? null : amount(monthly), budget: budget === null ? null : amount(budget),
+            actual: actual === null ? null : amount(actual), variance: actual === null || budget === null ? null : amount(budget - actual), usage: actual === null || budget === null ? null : pct(actual, budget),
+            accounts: g.codes, note: actual === null ? (g.key === "EQUIPMENT" ? "Biaya sewa/mesin per site tidak dipisahkan pada akun kertas kerja." : "Akun realisasi belum dipetakan.") : mapping.reviewed ? "Klasifikasi realisasi ditinjau; cakupan anggaran masih indikatif." : "SEMENTARA: klasifikasi realisasi belum ditinjau Finance; cakupan anggaran masih indikatif.",
           };
         })
         .filter((x): x is NonNullable<typeof x> => x !== null),
@@ -203,7 +212,8 @@ export async function workingPaperAnalysis(tx: Tx, companyId: string, period: { 
 
   return {
     available: true as const,
-    budgets: { sites: budgets, note: "Anggaran = nilai RAB tender per bulan (sebelum fee dan PPN) × jumlah bulan yang ditagihkan ke site s.d. tanggal laporan. Aktual = biaya pada akun yang dipetakan dan diberi site oleh akuntan. Realisasi sangat rendah dapat berarti pembelian dicatat di kantor pusat atau belum dibukukan." },
+    sources,
+    budgets: { sites: budgets, note: "Perbandingan INDIKATIF: RAB tender per bulan × jumlah bulan tanggal invoice yang teramati. Tanggal invoice belum membuktikan masa layanan atau persetujuan anggaran; kontrak dan periode harus ditinjau. Realisasi mengikuti klasifikasi dan site sumber; biaya kantor pusat belum dialokasikan. Gunakan rencana berbukti untuk anggaran yang disetujui." },
     asOf,
     sites: {
       rows: siteRows,
@@ -217,17 +227,18 @@ export async function workingPaperAnalysis(tx: Tx, companyId: string, period: { 
       open,
       total: amount(sumOf(open)),
       buckets: ["0_30", "31_60", "61_90", "OVER_90"].map((b) => ({ bucket: b, count: open.filter((i) => i.bucket === b).length, amount: amount(sumOf(open.filter((i) => i.bucket === b))) })),
-      ledger: amount(ledgerAr),
+      ledger: receivableAccounts.length ? amount(ledgerAr) : null,
       ledgerAccounts: receivableAccounts.map((r) => `${r.code} ${r.name}`),
       settlementDifferences: differences,
       settlementDifferenceTotal: amount(sumOf(differences)),
-      difference: amount(ledgerAr - sumOf(open)),
-      workingPaperTotal: piutangTotal ? amount(sourceCents(piutangTotal["6"]) ?? 0n) : null,
+      difference: receivableAccounts.length ? amount(ledgerAr - sumOf(open)) : null,
+      incomplete: invoices.filter(i => i.outstanding === null).length,
+      workingPaperTotal: piutangTotal ? nullableMoney(piutangTotal["6"]) : null,
       averageCollectionDays: avgDays === null ? null : Math.round(avgDays * 10) / 10,
       followupLevels: levels,
-      note: "Umur dihitung dari tanggal invoice; jatuh tempo dan tingkat penagihan dihitung dari termin pembayaran pada master pelanggan bila tercatat. Penerimaan diakui bila tanggal terima ≤ tanggal laporan. Selisih terima < Rp1.000 atau < 1% nilai invoice dipisahkan sebagai selisih pelunasan yang perlu dijurnal/dikonfirmasi.",
+      note: "Jatuh tempo dan tingkat penagihan dihitung dari termin pembayaran pada master pelanggan bila tercatat. Umur sejak tanggal invoice merupakan analisis sumber, bukan aging jatuh tempo kontrak. Penerimaan memakai tanggal/jumlah yang terbukti s.d. laporan. Seluruh sisa nonnol, termasuk selisih kecil, tetap masuk saldo terbuka sampai diselesaikan dengan bukti. Baris dengan jumlah/tanggal penerimaan ambigu tidak dianggap nol dan ditandai belum lengkap.",
     },
-    payables: { rows: payables, detailNote: `${payables.length} saldo terbesar dari ${payableSummary.find((x) => /jumlah/i.test(x.group))?.count ?? "?"} pos; kolom umur berurutan 0–30, 31–60, 61–90, >90 hari sesuai kertas kerja.`, total: amount(payables.reduce((s, p) => s + signedCents(p.balance), 0n)), summary: payableSummary, ledger: amount(ledgerAp), note: "Daftar utang belum dibayar per tanggal laporan menurut sheet OPS_UTANG (rujukan baris treasury). Saldo buku besar: akun utang dagang/usaha/operasional." },
+    payables: { rows: payables, detailNote: `${payables.length} rincian terbesar dari ${payableSummary.find((x) => /jumlah/i.test(x.group))?.count ?? "jumlah belum diketahui"} pos; kelompok umur mengikuti kertas kerja. Rincian ini bukan daftar seluruh pos.`, total: amount(payables.reduce((s, p) => s + signedCents(p.balance), 0n)), summary: payableSummary, ledger: ledgerAp === null ? null : amount(ledgerAp), note: "Utang menurut OPS_UTANG, rujukan treasury dan akun kontrol eksplisit. Cakupan akun lain tetap memerlukan rekonsiliasi tersendiri." },
     cashProjection: {
       months, rows: projection,
       ledgerCash,
