@@ -26,6 +26,7 @@ This is the entry point for any coding agent (Claude Code, Codex, Cursor, …). 
 | [LAPORAN_UJI_TUNTAS_V9.md](LAPORAN_UJI_TUNTAS_V9.md) | Current dashboard basis, service-cycle reports, source coverage, QA and handoff |
 | [WORK_PLAN_V9.md](WORK_PLAN_V9.md) | Current release checklist and evidence still pending |
 | [KAJIAN_PARITAS_ODOO_V10.md](KAJIAN_PARITAS_ODOO_V10.md) | v10: Odoo 19 reference — data, menus and capabilities taken over, and remaining gaps |
+| [WORK_PLAN_V11.md](WORK_PLAN_V11.md) | v10–v11 release: integrated KPI rules, production deploy and Odoo import evidence, business follow-ups |
 
 ## Repository workflow required by the owner
 
