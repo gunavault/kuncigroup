@@ -18,7 +18,10 @@ import {
 import { operationSnapshot } from "@/lib/operations/read";
 import { moduleMiniDashboard } from "@/lib/operations/mini-dashboard";
 import { managementReport } from "@/lib/management-report";
-import { kpiBoard, saveKpiRealization, saveKpiPolicy } from "@/lib/kpi-board";
+import { kpiBoard, saveKpiRealization, saveKpiPolicy, saveKpiNote } from "@/lib/kpi-board";
+import { coaStandardView, saveCoaMapping, activateStandardAccounts, applyCostCenterTemplate } from "@/lib/coa-mapping";
+import { mobileHome, mobileInbox, mobileLookup } from "@/lib/mobile";
+import { threeWayView, threeWayLinkable, threeWayOrderLines, threeWayRecord, saveThreeWayPolicy } from "@/lib/three-way-match";
 import { bankReconciliation } from "@/lib/bank-reconciliation";
 import { finalizationStatus, updateFinalization, finalizationPermissions } from "@/lib/finalization";
 import {
@@ -58,7 +61,22 @@ export async function GET(req: Request) {
     if (p.get("view") === "bank-reconciliation")
       return NextResponse.json(await bankReconciliation(actor, companyId, p.get("period") ?? "", p.get("account") || undefined), { headers: { "Cache-Control": "no-store" } });
     if (p.get("view") === "kpi")
-      return NextResponse.json(await kpiBoard(actor, companyId, { month: p.get("month") || undefined, module: p.get("module") || undefined }), { headers: { "Cache-Control": "no-store" } });
+      return NextResponse.json(await kpiBoard(actor, companyId, { month: p.get("month") || undefined, module: p.get("module") || undefined, trend: p.get("trend") === "1" }), { headers: { "Cache-Control": "no-store" } });
+    if (p.get("view") === "mobile-home")
+      return NextResponse.json(await mobileHome(actor, companyId), { headers: { "Cache-Control": "no-store" } });
+    if (p.get("view") === "mobile-inbox")
+      return NextResponse.json(await mobileInbox(actor, companyId), { headers: { "Cache-Control": "no-store" } });
+    if (p.get("view") === "mobile-lookup")
+      return NextResponse.json(await mobileLookup(actor, companyId, p.get("code") ?? ""), { headers: { "Cache-Control": "no-store" } });
+    if (p.get("view") === "coa-standard")
+      return NextResponse.json(await coaStandardView(actor, companyId), { headers: { "Cache-Control": "no-store" } });
+    if (p.get("view") === "three-way") {
+      const result = p.get("linkable") === "1" ? await threeWayLinkable(actor, companyId)
+        : p.get("order") ? await threeWayOrderLines(actor, companyId, p.get("order")!)
+          : p.get("record") ? await threeWayRecord(actor, companyId, p.get("record")!)
+            : await threeWayView(actor, companyId, { status: p.get("status") || undefined, q: p.get("q") || undefined, page: Number(p.get("page") ?? 0) || 0 });
+      return NextResponse.json(result, { headers: { "Cache-Control": "no-store" } });
+    }
     if (p.get("view") === "management-report") {
       authorizeCompany(actor, companyId, ["ADMIN", "FINANCE", "MANAGER", "AUDITOR"]);
       if (allowedBranches(actor, companyId).length)
@@ -159,6 +177,11 @@ export async function POST(req: Request) {
     let result;
     if (action === "kpi") result = await saveKpiRealization(actor, { ...object(body.data), companyId });
     else if (action === "kpiPolicy") result = await saveKpiPolicy(actor, { ...object(body.data), companyId });
+    else if (action === "threeWayPolicy") result = await saveThreeWayPolicy(actor, { ...object(body.data), companyId });
+    else if (action === "kpiNote") result = await saveKpiNote(actor, { ...object(body.data), companyId });
+    else if (action === "coaMapping") result = await saveCoaMapping(actor, { ...object(body.data), companyId });
+    else if (action === "coaActivate") result = await activateStandardAccounts(actor, { ...object(body.data), companyId });
+    else if (action === "costCenterTemplate") result = await applyCostCenterTemplate(actor, { ...object(body.data), companyId });
     else if (action === "finalization") {
       authorizeCompany(actor, companyId, ["ADMIN", "FINANCE", "MANAGER"]);
       if (allowedBranches(actor, companyId).length)

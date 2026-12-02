@@ -27,7 +27,8 @@ export const journalSchema = z.object({
 });
 export const accountSchema = z.object({
   id: z.string().optional(),
-  code: z.string().regex(/^\d{3,10}$/),
+  // Working-paper codes (digits) or the standard COA format X-XXXX (src/lib/coa-standard.ts).
+  code: z.string().regex(/^(\d{3,10}|\d-\d{4})$/),
   name: z.string().trim().min(2).max(150),
   category: z.enum(["ASET", "KEWAJIBAN", "EKUITAS", "PENDAPATAN", "BEBAN"]),
   isCash: z.boolean().default(false),

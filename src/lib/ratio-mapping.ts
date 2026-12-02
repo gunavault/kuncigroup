@@ -37,10 +37,11 @@ export function validateRatioMapping(value: unknown, accounts: { id: string; cat
 export function suggestRatioMapping(accounts: { id: string; code: string; name: string; category: string; isCash: boolean; active?: boolean }[]) {
   const live = accounts.filter((a) => a.active !== false && !a.code.startsWith("999"));
   const pick = (f: (a: (typeof live)[number]) => boolean) => live.filter(f).map((a) => a.id);
-  const current = (a: (typeof live)[number]) => a.category === "ASET" && /^11[123]/.test(a.code) && !/tangguhan/i.test(a.name);
+  // Working-paper codes (111–113, 21x) and the standard COA codes (1-1xxx current assets, 2-1xxx current liabilities).
+  const current = (a: (typeof live)[number]) => a.category === "ASET" && (/^11[123]/.test(a.code) || /^1-1\d{3}$/.test(a.code)) && !/tangguhan/i.test(a.name);
   const mapping: Record<(typeof ratioMappingFields)[number]["key"], string[]> = {
     currentAssetIds: pick(current),
-    currentLiabilityIds: pick((a) => a.category === "KEWAJIBAN" && a.code.startsWith("21")),
+    currentLiabilityIds: pick((a) => a.category === "KEWAJIBAN" && (a.code.startsWith("21") || a.code.startsWith("2-1"))),
     quickAssetIds: pick((a) => current(a) && (a.isCash || /piutang|cash advance/i.test(a.name)) && !/persediaan|dimuka|di muka|pajak|ppn|pph/i.test(a.name)),
     interestBearingDebtIds: pick((a) => a.category === "KEWAJIBAN" && /pinjaman|pembiayaan|bank|leasing|kredit/i.test(a.name)),
     inventoryIds: pick((a) => a.category === "ASET" && /persediaan/i.test(a.name)),
@@ -48,7 +49,7 @@ export function suggestRatioMapping(accounts: { id: string; code: string; name: 
     creditSalesRevenueIds: [], // A name/range alone does not prove that all revenue is credit sales.
     interestExpenseIds: pick((a) => a.category === "BEBAN" && /bunga/i.test(a.name) && !/pajak/i.test(a.name)),
     laborExpenseIds: pick((a) => a.category === "BEBAN" && /tenaga kerja|gaji|upah|lembur|thr|bpjs|honor|tunjangan/i.test(a.name) && !/pajak/i.test(a.name)),
-    chemicalExpenseIds: pick((a) => a.category === "BEBAN" && /bahan baku|chemical|bahan pembersih|perlengkapan kebersihan/i.test(a.name)),
+    chemicalExpenseIds: pick((a) => a.category === "BEBAN" && /bahan baku|bahan kimia|chemical|bahan pembersih|perlengkapan kebersihan/i.test(a.name)),
   };
   return validateRatioMapping(mapping, accounts);
 }

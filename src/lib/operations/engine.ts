@@ -30,6 +30,7 @@ import { definitions, masterDefinitions, financialModules } from "./registry";
 import { receiveStock, takeStock } from "./stock";
 import { operationalEffects } from "./ancillary";
 import { historicalWindow, inWindow } from "../working-paper-ledger";
+import { linkPurchaseOrder, documentExceptions, covered } from "../three-way-match";
 import {
   modulePolicy,
   requiredTier,
@@ -338,6 +339,9 @@ export async function saveRecord(actor: Actor, input: unknown) {
       )
         throw new Error("Jenis partner tidak sesuai transaksi.");
     }
+    // 3-way matching: receipts and bills link an approved PO of the same supplier.
+    if (s.module === "purchase")
+      await linkPurchaseOrder(tx, s.companyId, data, s.lines);
     const existing = s.id
       ? await tx.businessRecord.findFirstOrThrow({
           where: { id: s.id, companyId: s.companyId, module: s.module },
@@ -449,6 +453,30 @@ export async function saveRecord(actor: Actor, input: unknown) {
           : Number(data.distance) + accuracy <= b.radius
             ? "INSIDE"
             : "OUTSIDE";
+      // Optional check-out position (mobile app): same radius rule as the check-in.
+      delete data.checkOutDistance;
+      delete data.checkOutGeofence;
+      if (str(data.checkOutLatitude) !== "" || str(data.checkOutLongitude) !== "") {
+        const clat = Number(data.checkOutLatitude),
+          clon = Number(data.checkOutLongitude),
+          cacc = Number(data.checkOutAccuracy ?? 0);
+        if (
+          !data.checkOut ||
+          !Number.isFinite(clat) ||
+          !Number.isFinite(clon) ||
+          Math.abs(clat) > 90 ||
+          Math.abs(clon) > 180 ||
+          !(cacc >= 0 && cacc <= 10000)
+        )
+          throw new Error("Koordinat GPS check-out tidak valid.");
+        if (b.latitude !== null && b.longitude !== null) {
+          data.checkOutDistance = Math.round(
+            distanceMeters(clat, clon, Number(b.latitude), Number(b.longitude)),
+          );
+          data.checkOutGeofence =
+            Number(data.checkOutDistance) + cacc <= b.radius ? "INSIDE" : "OUTSIDE";
+        }
+      }
     }
     if (s.module === "quality") {
       if (
@@ -707,12 +735,12 @@ export async function transitionRecord(actor: Actor, input: unknown) {
       d.opsVerifiedName = actor.name;
       d.opsVerifiedAt = new Date().toISOString();
       status = "SUBMITTED";
-      if (r.module === "attendances" && d.geofence !== "INSIDE")
+      if (r.module === "attendances" && (d.geofence !== "INSIDE" || d.checkOutGeofence === "OUTSIDE"))
         await notify(
           tx,
           companyId,
           r.branchId,
-          `Pemeriksaan absensi ${r.number}: GPS ${str(d.geofence)}. Perlu tinjauan supervisor.`,
+          `Pemeriksaan absensi ${r.number}: GPS masuk ${str(d.geofence)}${d.checkOutGeofence ? `, pulang ${str(d.checkOutGeofence)}` : ""}. Perlu tinjauan supervisor.`,
           r.id,
         );
     } else if (action === "approve") {
@@ -728,7 +756,7 @@ export async function transitionRecord(actor: Actor, input: unknown) {
         throw new Error("HR tidak dapat menyetujui transaksi ini.");
       if (
         r.module === "attendances" &&
-        d.geofence !== "INSIDE" &&
+        (d.geofence !== "INSIDE" || d.checkOutGeofence === "OUTSIDE") &&
         str(d.overrideReason).length < 10
       )
         throw new Error(
@@ -769,6 +797,23 @@ export async function transitionRecord(actor: Actor, input: unknown) {
           };
         }
       }
+      if (r.module === "purchase" && ["RECEIPT", "BILL"].includes(str(d.documentType))) {
+        const stamp = str(d.documentType) === "RECEIPT" ? "receiptOverride" : "matchOverride";
+        const { exceptions } = await documentExceptions(tx, r);
+        if (exceptions.length) {
+          if (str(s.reason).trim().length < 10)
+            throw new Error(
+              `Pencocokan 3 arah: ${exceptions.map((e) => e.message).join("; ")}. Persetujuan pengecualian memerlukan alasan minimal 10 karakter.`,
+            );
+          d[stamp] = {
+            by: actor.id,
+            name: actor.name,
+            reason: str(s.reason).trim(),
+            at: new Date().toISOString(),
+            exceptions: exceptions.map(({ code, key, message }) => ({ code, key, message })),
+          };
+        } else delete d[stamp];
+      }
       d.approvedName = actor.name;
       status = "APPROVED";
     } else if (action === "withdraw") {
@@ -798,10 +843,20 @@ export async function transitionRecord(actor: Actor, input: unknown) {
     } else if (action === "post") {
       if (r.status !== "APPROVED")
         throw new Error("Dokumen harus disetujui sebelum diposting.");
+      // A goods receipt is evidence of quantity only: no journal and no stock (both follow the bill).
+      const receipt = r.module === "purchase" && d.documentType === "RECEIPT";
       const needsFinance =
-        financialModules.has(r.module) ||
-        (r.module === "inventory" && d.operation !== "TRANSFER") ||
-        (r.module === "maintenance" && cents(r.amount) > 0n);
+        !receipt &&
+        (financialModules.has(r.module) ||
+          (r.module === "inventory" && d.operation !== "TRANSFER") ||
+          (r.module === "maintenance" && cents(r.amount) > 0n));
+      if (r.module === "purchase" && ["RECEIPT", "BILL"].includes(str(d.documentType))) {
+        const { exceptions } = await documentExceptions(tx, r);
+        if (exceptions.length && !covered(exceptions, d[receipt ? "receiptOverride" : "matchOverride"]))
+          throw new Error(
+            `Pencocokan 3 arah berubah sejak persetujuan: ${exceptions.map((e) => e.message).join("; ")}. Tolak dokumen lalu ajukan ulang untuk persetujuan pengecualian.`,
+          );
+      }
       if (needsFinance && !["ADMIN", "FINANCE"].includes(role))
         throw new Error(
           "Posting yang berdampak pembukuan memerlukan Finance atau Admin.",

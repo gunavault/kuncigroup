@@ -270,3 +270,91 @@ Ke-27 KPI dari *Master KPI Terpadu* tampil di tiga tempat:
 | MGT-04 turnover | Dihitung bila tanggal keluar karyawan nonaktif lengkap; bila belum, sistem menjelaskan kekurangannya |
 
 **Realisasi manual.** KPI lain diisi bulanan oleh Admin, Direksi, Manager, Finance atau HR melalui tombol *Isi realisasi*. Bukti/sumber data wajib diisi (10–1.000 karakter), dan rentang nilai diperiksa: persen 0–100, skor 1–5, kasus berupa bilangan bulat. Setiap perubahan tercatat di jejak audit. Papan KPI memerlukan akses seluruh perusahaan.
+
+## Pencocokan 3 arah pembelian: PO ↔ penerimaan ↔ tagihan (v12)
+
+Alur: **ORDER** (PO disetujui) → **RECEIPT** (penerimaan barang) → **BILL** (tagihan pemasok) → pembayaran.
+
+1. Setelah barang datang, gudang membuat dokumen Purchase berjenis *RECEIPT*:
+   - Isi *Nomor PO (pencocokan 3 arah)*. Daftar pilihan menampilkan PO yang sudah disetujui milik pemasok terpilih.
+   - Tekan *Salin sisa baris dari PO* untuk mengisi kuantitas yang belum diterima.
+   - Harga penerimaan selalu memakai harga PO.
+   - Penerimaan diajukan, disetujui, lalu difinalkan oleh Supervisor/Manager. Penerimaan tidak membentuk jurnal maupun mutasi stok; stok dan hutang tetap terbentuk saat tagihan diposting.
+2. Saat tagihan datang, Finance membuat *BILL* dengan nomor PO yang sama. *Salin sisa baris dari PO* mengisi kuantitas yang sudah diterima tetapi belum ditagih.
+3. Saat persetujuan, sistem mencocokkan:
+   - dipesan (PO);
+   - diterima (penerimaan berstatus final; untuk PO hasil impor Odoo memakai kuantitas diterima Odoo);
+   - ditagih, termasuk harga per barang.
+4. **Pengecualian yang wajib disetujui dengan alasan (minimal 10 karakter):**
+   - tagihan melebihi penerimaan;
+   - tagihan melebihi PO;
+   - harga tagihan di atas harga PO;
+   - penerimaan melebihi PO;
+   - barang di luar PO;
+   - tagihan barang persediaan tanpa PO (bila diwajibkan).
+
+   Nama penyetuju, alasan dan daftar pengecualian disimpan di dokumen dan di jejak audit.
+5. Saat posting, pencocokan diperiksa ulang. Bila muncul pengecualian baru yang belum disetujui (misalnya ada tagihan lain untuk PO yang sama), posting ditolak dan dokumen harus ditolak lalu diajukan ulang.
+
+Panel *Pencocokan 3 arah* di modul Purchase menampilkan setiap PO beserta statusnya (*Cocok*, *Menunggu penerimaan*, *Menunggu tagihan*, *Pengecualian perlu persetujuan*, *Pengecualian disetujui*, *PO belum disetujui*), rincian per barang, dan dokumen terkait. Finance/Admin dengan akses seluruh perusahaan dapat mengatur toleransi kuantitas dan harga (0–20%) serta mewajibkan PO untuk tagihan barang persediaan.
+
+## COA standar terpadu dan cost center (v12)
+
+Menu Accounting → *COA standar & cost center* memuat seluruh 173 akun dokumen *COA Terpadu Cleaning, Security & Catering* (147 akun rinci, format X-XXXX), lengkap dengan kategori, saldo normal, akun kontra, divisi dan keterangan fungsinya.
+
+- **Pemetaan akun perusahaan:**
+  - Setiap akun yang dipakai mendapat usulan padanan standar, dengan alasannya.
+  - Bila seluruh proyek perusahaan berada di satu klaster (KBA: 23 proyek CLEANING), akun pendapatan dan biaya langsung diusulkan ke akun rinci divisi itu. Tanpa bukti klaster, usulan berhenti di akun kelompok dengan tanda *perlu dipecah*.
+  - Finance meninjau dan menyimpan pemetaan. KPI (CAT-03 food cost) dan kontribusi pendapatan per lini bisnis hanya memakai pemetaan yang sudah disimpan.
+- **Katalog standar:**
+  - Status setiap akun: *Aktif di COA*, *Terpetakan*, *Belum ada* atau *Kelompok*.
+  - Administrator dapat mengaktifkan akun standar yang belum ada ke COA. COA dipakai bersama seluruh perusahaan. Akun lama tidak diubah kodenya, tidak ada jurnal yang dibentuk, dan akun kelompok (header) tidak dapat dipakai posting.
+- **Profit & cost center:**
+  - Profit center ERP adalah cabang dan proyek/kontrak yang sudah ada. Daftar PC/PRJ di dokumen hanya contoh dan tidak diimpor.
+  - Templat 11 cost center (CC-00 kantor pusat, CC-01 cleaning, CC-02 security, CC-03 katering) dapat dibuat sebagai master Departemen oleh Admin/Manager/HR.
+- **Panduan kritis:** pemotongan PPh 23 (PMK 141/2015), pemisahan utilitas dapur vs kantor, kontrol food cost & spoilage, dan alokasi biaya bersama.
+
+## Dashboard KPI eksekutif (v12)
+
+Papan KPI di Dashboards kini mengikuti dokumen *Executive KPI Dashboard*:
+
+- **Ringkasan:**
+  - *Skor konsolidasi perusahaan*, yaitu rata-rata skor divisi yang sudah berdata (jumlah divisi berdata ditampilkan).
+  - Status tiap divisi terhadap target minimum skor divisi (bawaan 95%): *Excellent* (≥ target + 3), *On track*, *Watchlist* (sampai 5 poin di bawah target) dan *Kritis*.
+- **Grafik:**
+  - skor akhir per divisi dengan garis target;
+  - tren skor 6 bulan terakhir (tersedia juga dalam tabel);
+  - kontribusi pendapatan per lini bisnis dari pemetaan COA yang dikonfirmasi.
+- **Tabel unit bisnis/divisi:** jumlah KPI, bobot, target, skor, poin (skor × bobot), status, dan *catatan eksekutif* bulanan. Catatan diisi Direksi, Manajer atau Administrator (10–600 karakter, diaudit).
+- **Bagian per divisi:** empat indikator utama, grafik skor capaian per indikator, tabel indikator dengan poin, dan grafik *rincian* (misalnya skor audit per zona, per sif, atau per minggu) bila realisasi manual diisi dengan baris rincian (maksimal 12).
+- **Acuan target (ditetapkan Direksi/Administrator):**
+  - *Master KPI* (bawaan; target minimum & ideal).
+  - *Dashboard KPI eksekutif* (target tunggal). Pada acuan ini:
+    - CLN-02 berbobot 20% dan CLN-04 10%;
+    - CLN-04 memakai varians absolut;
+    - MGT-04 dihitung tahunan;
+    - MGT-06 memakai periode penagihan buku besar, yaitu rata-rata saldo piutang ÷ pendapatan kredit bulan berjalan × 30. Pendapatan kredit diambil dari pendapatan yang dijurnal bersama debit piutang, atau dari akun penjualan kredit pemetaan Finance.
+  - Realisasi manual menyimpan satuannya. Nilai bulanan tidak dipakai sebagai nilai tahunan bila acuan diganti, dan sebaliknya.
+- Angka contoh pada dokumen dashboard tidak dipakai sebagai data.
+
+## Aplikasi mobile Kunci ERP (v12)
+
+Alamat: `/m` (misalnya `https://<alamat-aplikasi>/m`). Login memakai akun yang sama dengan versi web.
+
+**Memasang aplikasi:**
+- Android/Chrome: menu ⋮ → *Install app/Tambahkan ke layar utama*, atau tombol *Pasang aplikasi di layar utama* di aplikasi.
+- iPhone/Safari: tombol *Bagikan* → *Tambahkan ke Layar Utama*.
+
+| Menu | Fungsi | Pengguna |
+|---|---|---|
+| Beranda | Absensi hari ini, jumlah dokumen yang menunggu tindakan, ringkasan KPI, dokumen saya | Semua |
+| Persetujuan | Verifikasi OPS, setujui, posting atau tolak dokumen sesuai kewenangan. Pengecualian pencocokan 3 arah meminta alasan | Supervisor, Manager, Finance, HR, Admin |
+| Absen | Ambil lokasi GPS. Absen masuk membuat draft; absen pulang melengkapi dan mengajukan. Posisi masuk dan pulang diperiksa terhadap radius cabang (jarak + akurasi ≤ radius). Di luar radius wajib diberi alasan untuk peninjauan | Karyawan yang terhubung ke akun |
+| Pengajuan | Kasbon dan klaim biaya dengan foto/PDF bukti (foto besar diperkecil otomatis ke batas 5 MB) | Karyawan yang terhubung ke akun |
+| Pindai | Kamera atau ketik kode: barang (stok per lot, urutan FEFO), aset (pemegang, lokasi, servis) atau lot | Semua |
+| KPI | Papan KPI lengkap termasuk input realisasi dan catatan eksekutif | Akses seluruh perusahaan |
+
+**Ketentuan:**
+- Semua tindakan di aplikasi mobile memakai aturan yang sama dengan versi web: pembuat tidak dapat menyetujui dokumennya sendiri, verifikator OPS tidak dapat sekaligus menyetujui, Finance memposting, dan cakupan perusahaan/cabang berlaku. Semua tindakan tercatat di jejak audit.
+- Data tidak disimpan di perangkat. Saat offline, aplikasi menampilkan halaman offline dan tidak ada transaksi yang tertunda.
+- Absensi dan pengajuan memerlukan master karyawan yang terhubung ke akun (field *ID akun pengguna* di master karyawan diisi HR).
