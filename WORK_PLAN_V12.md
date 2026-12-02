@@ -32,6 +32,7 @@ Seluruh rantai merupakan fast-forward dari `main`. Isi PR #2 (Codex v9) sudah te
 
 ## Checklist bukti rilis
 
+- [x] PR #3–#9 dibuat dengan reviewer dan assignee `gunavault`. Uji mergeability GitHub pada saat pembuatan: `clean`.
 - [x] 143 pengujian otomatis lulus (sebelumnya 114). Tes baru:
   - `three-way-match`: 12;
   - `coa-standard`: 8;
@@ -48,7 +49,37 @@ Seluruh rantai merupakan fast-forward dari `main`. Isi PR #2 (Codex v9) sudah te
   - v7: 5;
   - v6: 7.
 - [x] Pemeriksaan visual screenshot desktop dan ponsel. Diperbaiki: label target bertabrakan, label tren terpotong, peran region hasil pindai, dan kepala papan KPI di ponsel.
-- [ ] Deploy lokal (workspace akar) dan deploy cloud. Bukti dicatat setelah dijalankan.
+- [x] **Deploy lokal:**
+  - Workspace akar `D:\ERPKunciGroup` (bersih) dipindah ke branch rilis v12.
+  - Server dev lokal `127.0.0.1:3000` menyajikan `972d090`.
+  - QA v12 lulus 7/7 di :3000. Folder kerja Codex tidak disentuh.
+- [x] **Rilis cloud pertama `v12-cacce07`** (2 Desember 2026, 08:55–09:41 UTC):
+  - Sebelumnya dilakukan pemeriksaan drift: 217 berkas identik dengan rilis v11.
+  - Backup privat sebelum dan sesudah; 143/143 tes di VM; build, restart.
+  - Build di VM berlangsung lama karena RAM 969 MB memakai swap.
+- [x] **Temuan setelah rilis pertama:**
+  - PAT v9 sesekali gagal di halaman Accounting. Bukti dari halaman dan `journalctl`: snapshot Accounting membaca seluruh jurnal satu periode dalam transaksi interaktif berbatas bawaan 5 detik. Saat ada beban bersamaan, batas itu terlampaui sehingga muncul "Operasi database gagal" (7 kali setelah v12, 1 kali pada 30 November).
+  - Diperbaiki di `972d090`:
+    - batas transaksi baca 60 detik, seperti laporan lain;
+    - transaksi baca 3-way 30 detik;
+    - papan KPI tidak lagi memuat data dua kali.
+  - `953afc0` sekaligus membatasi service worker agar hanya menyimpan aset `immutable`, sehingga server dev tidak menyajikan kode basi.
+- [x] **Rilis cloud kedua `v12.1-972d090`** (10:27–10:51 UTC):
+  - Pemeriksaan drift: 251 berkas identik dengan `cacce07`.
+  - Backup privat sebelum dan sesudah; 143/143 tes di VM; build, restart.
+  - Layanan dan nginx aktif.
+- [x] **PAT cloud read-only pada `v12.1-972d090`** lulus 46 kelompok dari 8 skrip pada percobaan pertama:
+  - v12: 7;
+  - v11: 5;
+  - v10: 5;
+  - kertas kerja v9: 7;
+  - v9: 6;
+  - v8: 4;
+  - v7: 5;
+  - v6: 7.
+- [x] **Log server sejak rilis v12.1:**
+  - 0 kejadian `Transaction already closed`.
+  - Dua galat Prisma yang tercatat adalah penolakan yang diharapkan dari uji negatif PAT: periode perusahaan lain dan nomor halaman tidak valid.
 
 ## Tindak lanjut bisnis (bukan pekerjaan agent)
 
