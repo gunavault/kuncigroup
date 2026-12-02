@@ -59,7 +59,9 @@ export function KpiBoard({ company, module, mode }: { company: string; module?: 
     setError("");
     const p = new URLSearchParams({ company, view: "kpi", ...(month ? { month } : {}), ...(module ? { module } : {}), ...(mode === "full" ? { trend: "1" } : {}) });
     fetch(`/api/operations?${p}`, { signal: c.signal, cache: "no-store" })
-      .then(async (r) => { const b = await r.json(); if (!r.ok) throw new Error(b.error ?? "KPI gagal dimuat."); if (!c.signal.aborted) { setBoard(b); if (!month) setMonth(b.month); } })
+      // The shown month comes from the response; `month` is only set when the user picks one, so the
+      // first load is not repeated with the same month (each KPI computation is a costly ledger read).
+      .then(async (r) => { const b = await r.json(); if (!r.ok) throw new Error(b.error ?? "KPI gagal dimuat."); if (!c.signal.aborted) setBoard(b); })
       .catch((e) => !c.signal.aborted && setError(e instanceof Error ? e.message : "Koneksi gagal."));
     return () => c.abort();
   }, [company, module, month, reload, mode]);
@@ -118,7 +120,7 @@ export function KpiBoard({ company, module, mode }: { company: string; module?: 
       <div className="panel-heading">
         <div><h2>KPI terpadu · Cleaning, Security, Catering & Manajemen</h2><p>{board.note} Batas skor maksimal {board.cap}%.</p></div>
         <div className="actions kpi-controls">
-          <label className="kpi-month">Bulan evaluasi<input type="month" value={month} onChange={(e) => e.target.value && setMonth(e.target.value)} /></label>
+          <label className="kpi-month">Bulan evaluasi<input type="month" value={month || board.month} onChange={(e) => e.target.value && setMonth(e.target.value)} /></label>
           {board.canSetPolicy && (
             <>
               <label className="kpi-month">Acuan target

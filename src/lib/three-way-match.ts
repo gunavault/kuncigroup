@@ -204,6 +204,8 @@ export async function documentExceptions(tx: Tx, r: { id: string; companyId: str
 }
 
 const VIEW_ROLES: Role[] = ["ADMIN", "DIRECTOR", "MANAGER", "FINANCE", "SUPERVISOR", "AUDITOR"];
+/** Read-only transactions get the same generous timeout as the other report reads (small server under load). */
+const READ = { timeout: 30000 } as const;
 const statusLabel: Record<OrderStatus, string> = {
   COCOK: "Cocok", MENUNGGU_PENERIMAAN: "Menunggu penerimaan", MENUNGGU_TAGIHAN: "Menunggu tagihan",
   PENGECUALIAN: "Pengecualian perlu persetujuan", PENGECUALIAN_DISETUJUI: "Pengecualian disetujui", PO_BELUM_DISETUJUI: "PO belum disetujui",
@@ -238,7 +240,7 @@ async function remainingLines(companyId: string, number: string, branches: strin
         toReceive: Math.max(0, Math.round((l.ordered - l.received) * 1000) / 1000), toBill: Math.max(0, Math.round((l.received - l.billed) * 1000) / 1000),
       })),
     };
-  });
+  }, READ);
 }
 
 function viewScope(actor: Actor, companyId: string) {
@@ -258,7 +260,7 @@ export async function threeWayRecord(actor: Actor, companyId: string, id: string
   viewScope(actor, companyId);
   const r = await db.businessRecord.findFirstOrThrow({ where: { id, companyId, module: "purchase" }, include: { lines: true } });
   authorizeCompany(actor, companyId, VIEW_ROLES, r.branchId);
-  return db.$transaction((tx) => documentExceptions(tx, r));
+  return db.$transaction((tx) => documentExceptions(tx, r), READ);
 }
 
 /** Matching register of purchase orders for the Purchase module (scoped by company and branch). */
@@ -270,7 +272,7 @@ export async function threeWayView(actor: Actor, companyId: string, options: { s
     where: { companyId, module: "purchase", status: { notIn: ["CANCELLED", "REJECTED"] }, data: { path: ["documentType"], equals: "ORDER" }, ...(branches.length ? { branchId: { in: branches } } : {}) },
     include: { lines: true }, orderBy: [{ date: "desc" }, { number: "desc" }],
   })) as Rec[];
-  const docs = await db.$transaction((tx) => linkedDocs(tx, companyId, orders.map((o) => o.number)));
+  const docs = await db.$transaction((tx) => linkedDocs(tx, companyId, orders.map((o) => o.number)), READ);
   const partners = new Map((await db.masterRecord.findMany({ where: { companyId, kind: "PARTNER", id: { in: orders.map((o) => str(object(o.data).partnerId)).filter(Boolean) } }, select: { id: true, name: true } })).map((p) => [p.id, p.name]));
   const rows = orders.map((o) => {
     const mine = docs.filter((d) => linkedNumber(d) === o.number);

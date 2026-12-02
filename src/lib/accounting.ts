@@ -664,6 +664,8 @@ export async function snapshot(pid?: string, companyId = "DEMO") {
       });
       return { company, periods, period, report: r, journals, audit };
     },
-    { isolationLevel: "RepeatableRead" },
+    // A whole period of journals is read here; under concurrent load on a small server the default 5 s
+    // interactive-transaction timeout expired ("Operasi database gagal"), like the other report reads use 60 s.
+    { isolationLevel: "RepeatableRead", timeout: 60000 },
   );
 }
