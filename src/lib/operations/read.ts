@@ -52,10 +52,18 @@ export async function operationSnapshot(
       kind: { in: allowedMasterKinds },
       ...masterBranchScope(branches, options.branchId),
     };
-  if (options.kind)
+  if (options.kind === "SUPPLIER_PRICE")
+    // The supplier price tab needs its rows plus the suppliers and products they refer to.
+    masterWhere.kind = allowedMasterKinds.includes("SUPPLIER_PRICE")
+      ? { in: ["SUPPLIER_PRICE", "PARTNER", "PRODUCT"] }
+      : "FORBIDDEN";
+  else if (options.kind)
     masterWhere.kind = allowedMasterKinds.includes(options.kind)
       ? options.kind
       : "FORBIDDEN";
+  else if (!(role === "STAFF"))
+    // Supplier price lists are large; they load only on their own tab (kind=SUPPLIER_PRICE).
+    masterWhere.kind = { in: allowedMasterKinds.filter((k) => k !== "SUPPLIER_PRICE") };
   if (role === "STAFF" && options.kind === "EMPLOYEE")
     masterWhere = {
       companyId,

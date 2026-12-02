@@ -209,3 +209,29 @@ RAB diimpor dari file Drive dengan `scripts/import-rab-budget.ts` (dry-run bawaa
 **Rasio sementara.** Selama pemetaan akun otomatis belum ditinjau Finance, rasio yang bergantung padanya tetap dihitung dan diberi label **SEMENTARA**. Finance mengesahkannya di Pengaturan → Tinjauan pemetaan rasio.
 
 **Tutup buku.** Pratinjau jurnal penutup kini disertai *neraca saldo penutup*: saldo setelah penyesuaian ditambah jurnal penutup. Hanya akun riil yang boleh bersaldo, dan sistem menandai bila masih ada akun nominal bersaldo atau debit ≠ kredit. Pada periode yang sudah ditutup, neraca saldo penutup dihitung dari jurnal penutup yang diposting.
+
+## Paritas Odoo: termin, harga pemasok, follow-up dan data Odoo (v10)
+
+**Master baru** (Master data):
+
+| Master | Isi | Dipakai untuk |
+|---|---|---|
+| Termin pembayaran | Jumlah hari dan dasar hitung (tanggal dokumen, akhir bulan, akhir bulan berikutnya, atau N hari lalu tanggal tertentu bulan berikutnya) | Jatuh tempo otomatis |
+| Tingkat penagihan (follow-up) | Hari setelah jatuh tempo dan tindakan | Kolom tingkat penagihan di aging piutang |
+| Kategori barang | Nama dan induk kategori | Pengelompokan barang |
+| Daftar harga pemasok | Pemasok, barang, harga, kuantitas minimum, waktu kirim, masa berlaku | Harga beli otomatis |
+
+Pada master **Pelanggan & pemasok** kini ada *Termin pembayaran pelanggan* dan *Termin pembayaran pemasok*. Pada **Barang & jasa** ada *Kategori* dan *Kode barang/jasa Coretax*.
+
+**Otomatisasi saat menyimpan dokumen** (nilai yang Anda ketik tidak pernah ditimpa):
+- Bila *jatuh tempo* kosong, sistem mengisinya dari termin partner: termin pelanggan untuk Sales, termin pemasok untuk Purchase. Dasar perhitungannya dicatat pada dokumen.
+- Pada Purchase, baris barang dengan harga 0 diisi dari daftar harga pemasok. Syaratnya: pemasok dan barang sama, berlaku pada tanggal dokumen, dan kuantitas memenuhi minimum. Bila ada harga volume, yang dipakai adalah minimum tertinggi yang terpenuhi.
+
+**Aging piutang** (Accounting → Siklus jasa & CaLK) menampilkan jatuh tempo, hari keterlambatan, dan tingkat penagihan yang sudah tercapai, bila termin pelanggan tercatat.
+
+**Data dari Odoo.** Data diambil read-only dari Odoo perusahaan dengan `scripts/odoo-export.mjs`, lalu diimpor dengan `scripts/import-odoo.ts` (dry-run bawaan):
+- PO, RFQ dan tagihan pemasok, invoice yang belum ada, pembayaran, kasbon dan expense masuk berstatus **IMPORTED**. Verifikasi seperti dokumen impor lain sebelum diproses.
+- Saldo stok per gudang masuk sebagai data sumber stok berstatus **REVIEW** dengan biaya unit AVCO Odoo. Finance meninjaunya, lalu membuat draft pembukaan saldo.
+- Gudang Odoo yang belum memiliki cabang unik perlu diberi cabang di master gudang, lalu importer dijalankan ulang agar saldo stoknya terhubung ke cabang.
+
+Rincian pemetaan dan selisih yang tersisa ada di KAJIAN_PARITAS_ODOO_V10.md.

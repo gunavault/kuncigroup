@@ -12,6 +12,7 @@
 import { Prisma } from "@prisma/client";
 import { amount, signedCents } from "./money";
 import { groupOf } from "./management-report";
+import { dueDate, followupLevel, normalizeName, type PaymentTermBasis } from "./commercial-terms";
 
 type Tx = Prisma.TransactionClient;
 type Row = { id: string; code: string; name: string; category: string; net: string };
@@ -101,6 +102,33 @@ export async function workingPaperAnalysis(tx: Tx, companyId: string, period: { 
         outstanding: outstanding === null ? null : amount(outstanding), days: age.days, bucket: age.bucket, withholding: String(c["11"] ?? ""),
       };
     });
+  // Due dates from the customer's payment term (partner master) and the follow-up level reached.
+  const [partnerMasters, termMasters, levelMasters] = await Promise.all([
+    tx.masterRecord.findMany({ where: { companyId, kind: "PARTNER" }, select: { id: true, name: true, data: true } }),
+    tx.masterRecord.findMany({ where: { companyId, kind: "PAYMENT_TERM" }, select: { id: true, code: true, name: true, data: true } }),
+    tx.masterRecord.findMany({ where: { companyId, kind: "FOLLOWUP_LEVEL", active: true }, select: { id: true, name: true, data: true } }),
+  ]);
+  const levels = levelMasters.map((l) => ({ name: l.name, days: Number(obj(l.data).days) || 0, action: String(obj(l.data).action ?? "") }));
+  const partnerByName = new Map<string, (typeof partnerMasters)[number][]>();
+  for (const pm of partnerMasters) {
+    const k = normalizeName(pm.name);
+    partnerByName.set(k, [...(partnerByName.get(k) ?? []), pm]);
+  }
+  const termOf = (customer: string) => {
+    const hits = partnerByName.get(normalizeName(customer)) ?? [];
+    const termId = hits.length === 1 ? String(obj(hits[0].data).paymentTermId ?? "") : "";
+    return termMasters.find((t) => t.id === termId) ?? null;
+  };
+  const withDue = <T extends { date: string; customer: string }>(i: T) => {
+    const term = termOf(i.customer);
+    if (!term) return { ...i, due: null as string | null, dueBasis: "Termin pelanggan belum tercatat", overdueDays: null as number | null, followup: null as string | null };
+    const td = obj(term.data);
+    const due = dueDate(i.date, { days: Number(td.days) || 0, basis: (String(td.basis || "INVOICE_DATE")) as PaymentTermBasis, dayOfMonth: Number(td.dayOfMonth) || null });
+    const overdue = Math.floor((Date.parse(asOf) - Date.parse(due)) / 86400000);
+    const level = overdue > 0 ? followupLevel(levels, overdue) : null;
+    return { ...i, due, dueBasis: `Termin ${term.name}`, overdueDays: overdue, followup: level ? `${level.name}${level.action ? ` · ${level.action}` : ""}` : overdue > 0 ? "Lewat jatuh tempo (belum mencapai tingkat penagihan)" : null };
+  };
+
   // A receipt that differs from the invoice by less than Rp1.000 or 1% (rounding, bank charges, short-paid
   // withholding) is a settlement difference, not an open receivable; it stays listed separately.
   const residual = (i: (typeof invoices)[number]) => {
@@ -108,7 +136,7 @@ export async function workingPaperAnalysis(tx: Tx, companyId: string, period: { 
     return Boolean(i.receivedOn) && (abs < 100000n || abs * 100n < n);
   };
   const withBalance = invoices.filter((i) => i.outstanding !== null && signedCents(i.outstanding) !== 0n);
-  const open = withBalance.filter((i) => !residual(i)), differences = withBalance.filter(residual);
+  const open = withBalance.filter((i) => !residual(i)).map(withDue), differences = withBalance.filter(residual);
   const sumOf = (xs: { outstanding: string | null }[]) => xs.reduce((s, x) => s + signedCents(x.outstanding ?? "0"), 0n);
   const receivableAccounts = rows.filter((r) => r.category === "ASET" && /piutang (usaha|dagang)/i.test(r.name) && signedCents(r.net) !== 0n);
   const ledgerAr = receivableAccounts.reduce((s, r) => s + signedCents(r.net), 0n);
@@ -196,7 +224,8 @@ export async function workingPaperAnalysis(tx: Tx, companyId: string, period: { 
       difference: amount(ledgerAr - sumOf(open)),
       workingPaperTotal: piutangTotal ? amount(sourceCents(piutangTotal["6"]) ?? 0n) : null,
       averageCollectionDays: avgDays === null ? null : Math.round(avgDays * 10) / 10,
-      note: "Umur dihitung dari tanggal invoice karena tanggal jatuh tempo kontrak tidak ada di register. Penerimaan diakui bila tanggal terima ≤ tanggal laporan. Selisih terima < Rp1.000 atau < 1% nilai invoice dipisahkan sebagai selisih pelunasan yang perlu dijurnal/dikonfirmasi.",
+      followupLevels: levels,
+      note: "Umur dihitung dari tanggal invoice; jatuh tempo dan tingkat penagihan dihitung dari termin pembayaran pada master pelanggan bila tercatat. Penerimaan diakui bila tanggal terima ≤ tanggal laporan. Selisih terima < Rp1.000 atau < 1% nilai invoice dipisahkan sebagai selisih pelunasan yang perlu dijurnal/dikonfirmasi.",
     },
     payables: { rows: payables, detailNote: `${payables.length} saldo terbesar dari ${payableSummary.find((x) => /jumlah/i.test(x.group))?.count ?? "?"} pos; kolom umur berurutan 0–30, 31–60, 61–90, >90 hari sesuai kertas kerja.`, total: amount(payables.reduce((s, p) => s + signedCents(p.balance), 0n)), summary: payableSummary, ledger: amount(ledgerAp), note: "Daftar utang belum dibayar per tanggal laporan menurut sheet OPS_UTANG (rujukan baris treasury). Saldo buku besar: akun utang dagang/usaha/operasional." },
     cashProjection: {

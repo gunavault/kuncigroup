@@ -1,5 +1,5 @@
 "use client";
-import { useState, useEffect } from "react";
+import { useState, useEffect, useRef } from "react";
 import {
   LayoutGrid,
   MessagesSquare,
@@ -207,6 +207,7 @@ const formatDate = (s: string) =>
     timeZone: "Asia/Jakarta",
   });
 export default function OperationWorkspace() {
+  const kindRef = useRef("PRODUCT");
   const [employeeScope,setEmployeeScope]=useState("current");
   const [masterInfo,setMasterInfo]=useState<Master|null>(null);
   const [forcePassword, setForcePassword] = useState(false);
@@ -273,6 +274,8 @@ export default function OperationWorkspace() {
     setError("");
     try {
       const params = new URLSearchParams({ company: cid, page: String(p) });
+      // Supplier price lists are large and only needed on their own master tab.
+      if (v === "masters" && kindRef.current === "SUPPLIER_PRICE") params.set("kind", "SUPPLIER_PRICE");
       if (bid) params.set("branch", bid);
       if (q) params.set("q", q);
       if (
@@ -1064,7 +1067,12 @@ export default function OperationWorkspace() {
                           <button
                             className={k === kind ? "selected" : ""}
                             key={k}
-                            onClick={() => setKind(k)}
+                            onClick={() => {
+                              const reload = (k === "SUPPLIER_PRICE") !== (kindRef.current === "SUPPLIER_PRICE");
+                              kindRef.current = k;
+                              setKind(k);
+                              if (reload) void load(company, view, branch, 0, query);
+                            }}
                           >
                             {m.label}
                           </button>
@@ -1106,13 +1114,20 @@ export default function OperationWorkspace() {
                                 ?.name ?? "Bersama perusahaan"}
                             </td>
                             <td>
-                              {String(
-                                m.data.position ??
-                                  m.data.type ??
-                                  m.data.serial ??
-                                  m.data.cluster ??
-                                  "—",
-                              )}
+                              {m.kind === "SUPPLIER_PRICE"
+                                ? `${money(String(m.data.price ?? "0"))}${Number(m.data.minQty) > 0 ? ` · min ${String(m.data.minQty)}` : ""}${Number(m.data.leadDays) > 0 ? ` · ${String(m.data.leadDays)} hari kirim` : ""}`
+                                : m.kind === "PAYMENT_TERM"
+                                  ? `${String(m.data.days ?? 0)} hari · ${({ INVOICE_DATE: "dari tanggal dokumen", END_OF_MONTH: "dari akhir bulan", END_OF_NEXT_MONTH: "dari akhir bulan berikutnya", ON_DAY_OF_MONTH: `lalu tanggal ${String(m.data.dayOfMonth ?? "")} bulan berikutnya` } as Record<string, string>)[String(m.data.basis)] ?? ""}`
+                                  : m.kind === "FOLLOWUP_LEVEL"
+                                    ? `${String(m.data.days ?? 0)} hari setelah jatuh tempo`
+                                    : String(
+                                        m.data.position ??
+                                          m.data.type ??
+                                          m.data.serial ??
+                                          m.data.cluster ??
+                                          m.data.parent ??
+                                          "—",
+                                      )}
                               {Boolean(m.data.certificateExpiry) && (
                                 <span className="cell-sub">
                                   Sertifikat hingga{" "}

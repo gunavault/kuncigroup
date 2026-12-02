@@ -40,10 +40,10 @@ export function WorkingPaperPanels({ tab, data }: { tab: string; data: Analysis 
           </div>
           <div className="table-scroll">
             <table>
-              <thead><tr><th>Invoice</th><th>Tanggal</th><th>Pelanggan</th><th>Site</th><th className="num">Neto tagihan</th><th className="num">Diterima</th><th className="num">Saldo</th><th className="num">Umur (hari)</th><th>Sumber</th></tr></thead>
+              <thead><tr><th>Invoice</th><th>Tanggal</th><th>Pelanggan</th><th>Site</th><th className="num">Neto tagihan</th><th className="num">Diterima</th><th className="num">Saldo</th><th className="num">Umur (hari)</th><th>Jatuh tempo</th><th className="num">Lewat (hari)</th><th>Tingkat penagihan</th><th>Sumber</th></tr></thead>
               <tbody>
                 {ar.open.map((i) => (
-                  <tr key={i.row}><td>{i.number}</td><td>{i.date}</td><td>{i.customer}</td><td>{i.site}</td><td className="num">{money(i.net)}</td><td className="num">{money(i.received)}</td><td className="num strong">{money(i.outstanding)}</td><td className="num">{i.days}</td><td>INV baris {i.row}</td></tr>
+                  <tr key={i.row}><td>{i.number}</td><td>{i.date}</td><td>{i.customer}</td><td>{i.site}</td><td className="num">{money(i.net)}</td><td className="num">{money(i.received)}</td><td className="num strong">{money(i.outstanding)}</td><td className="num">{i.days}</td><td title={i.dueBasis}>{i.due ?? "Belum ada termin"}</td><td className="num">{i.overdueDays === null ? "–" : Math.max(0, i.overdueDays)}</td><td>{i.followup ?? "–"}</td><td>INV baris {i.row}</td></tr>
                 ))}
               </tbody>
             </table>
