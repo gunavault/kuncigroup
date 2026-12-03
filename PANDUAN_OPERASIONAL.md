@@ -314,7 +314,9 @@ Menu Accounting → *COA standar & cost center* memuat seluruh 173 akun dokumen 
   - Aktifkan hanya akun rinci yang sesuai lini usaha perusahaan atau akun bersama/kantor pusat, dan yang belum punya padanan rinci di COA.
   - Jangan aktifkan akun standar yang sudah punya padanan akun lama, termasuk yang belum dipakai, supaya tidak ada dua akun untuk hal yang sama.
   - Utang pemasok tetap di satu akun kontrol, yaitu akun utang pada pengaturan posting, dengan buku pembantu per pemasok.
-  - Akun yang sudah diaktifkan tidak dapat dihapus atau dinonaktifkan dari aplikasi. Selama belum dipakai, nama dan kategorinya masih dapat diubah.
+  - Selama belum dipakai jurnal, akun yang sudah diaktifkan masih dapat diubah atau dihapus Administrator di menu Accounting → *Master data & saldo awal* → *Daftar akun*.
+  - Akun yang sudah dipakai dan akun sistem tidak dapat diubah atau dihapus. Tidak ada fitur menonaktifkan akun.
+- **Pemetaan rasio setelah aktivasi:** akun baru belum masuk pemetaan rasio otomatis. `scripts/apply-ratio-mapping.ts --company <ID> --merge` hanya menambahkan akun yang belum terpetakan, tidak menghapus apa pun, dan menolak pemetaan yang sudah diverifikasi Finance. Skrip ini dry-run kecuali diberi `--apply`.
 - **Dasar pemetaan:** tetapkan padanan dari isi jurnal dan peran akun pada pengaturan posting, bukan dari namanya saja. Akun yang menggabungkan beberapa akun rinci dipetakan ke akun kelompok (*perlu dipecah*).
 - **Profit & cost center:**
   - Profit center ERP adalah cabang dan proyek/kontrak yang sudah ada. Daftar PC/PRJ di dokumen hanya contoh dan tidak diimpor.

@@ -121,9 +121,31 @@ Checklist bukti:
   Halaman COA production menampilkan pemetaan tersimpan dan 167 akun aktif. Jumlah jurnal terposting dan keseimbangan debit/kredit buku besar tidak berubah.
 - Rincian per akun, dasar keputusan dan temuan yang perlu keputusan Finance ada di laporan privat `outputs/coa-kba-20261203/` (tidak masuk git).
 
+## Draf jurnal reklasifikasi KBA (3 Desember 2026)
+
+Atas permintaan pemilik, agent menyiapkan draf jurnal penyesuaian untuk salah satu temuan pemetaan COA. Draf **tidak diposting**: posting adalah keputusan Finance (pembuat ≠ pemosting).
+
+- [x] **Draf JP-KBA-202601-2003** (penyesuaian, 31 Oktober 2026, periode kertas kerja) dibuat lewat API aplikasi di lokal dan production.
+  - Nilainya diambil dari jurnal sumber di buku besar, tidak ditulis manual.
+  - Pembuatan diverifikasi ulang dan idempoten (penanda pada keterangan; dijalankan ulang tidak membuat draf ganda).
+- [x] **Simulasi posting** dalam transaksi yang dibatalkan (rollback):
+  - laba rugi, total aset dan total kewajiban tidak berubah;
+  - tanpa penggabungan pemetaan rasio, aset lancar pada rasio sementara akan turun sebesar nilai reklasifikasi.
+- [x] **Production:**
+  - backup privat sebelum penulisan;
+  - jumlah jurnal terposting dan keseimbangan debit/kredit tidak berubah;
+  - audit `JOURNAL_CREATED` berstatus DRAFT;
+  - log tanpa galat;
+  - draf tampil di menu Penyesuaian dengan tombol posting untuk Finance/Admin.
+- [x] **`scripts/apply-ratio-mapping.ts --merge`** hanya menambahkan akun yang belum terpetakan (termasuk 49 akun standar yang baru diaktifkan). Mode ini tidak menghapus entri, termasuk pendapatan penjualan kredit, dan status tetap PENDING.
+  - Diuji di lokal: dry-run, penerapan, dan dijalankan ulang tanpa tambahan.
+  - Logika di VM identik dengan lokal dan dry-run production identik dengan lokal.
+- [ ] **Penerapan `--merge` di production:** ditahan pengaman izin agent dan menunggu keputusan pemilik. Sebelum draf diposting, pemetaan rasio KBA perlu memuat akun piutang belum difakturkan pada aset lancar. Ini dapat dilakukan lewat `--merge`, atau oleh Finance di *Pemetaan rasio*.
+
 ## Tindak lanjut bisnis (bukan pekerjaan agent)
 
 - **Finance** meninjau pemetaan COA KBA yang sudah disimpan dan memutuskan temuan pada laporan privat. KCG dan KCL belum dipetakan karena belum ada jurnal.
+- **Finance** meninjau lalu memposting atau menolak draf JP-KBA-202601-2003. Periode kertas kerja tidak dapat ditutup selama masih ada draf.
 - **Administrator:** akun standar untuk KBA sudah diaktifkan. Aktivasi untuk lini usaha lain menunggu pemetaan perusahaan terkait.
 - **Direksi** memilih acuan target KPI (Master atau Dashboard) dan target minimum skor divisi.
 - **HR** mengisi *ID akun pengguna* pada master karyawan agar absensi dan pengajuan mobile dapat dipakai, serta melengkapi tanggal keluar karyawan nonaktif (MGT-04).
