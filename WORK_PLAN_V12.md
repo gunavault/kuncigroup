@@ -140,7 +140,12 @@ Atas permintaan pemilik, agent menyiapkan draf jurnal penyesuaian untuk salah sa
 - [x] **`scripts/apply-ratio-mapping.ts --merge`** hanya menambahkan akun yang belum terpetakan (termasuk 49 akun standar yang baru diaktifkan). Mode ini tidak menghapus entri, termasuk pendapatan penjualan kredit, dan status tetap PENDING.
   - Diuji di lokal: dry-run, penerapan, dan dijalankan ulang tanpa tambahan.
   - Logika di VM identik dengan lokal dan dry-run production identik dengan lokal.
-- [ ] **Penerapan `--merge` di production:** ditahan pengaman izin agent dan menunggu keputusan pemilik. Sebelum draf diposting, pemetaan rasio KBA perlu memuat akun piutang belum difakturkan pada aset lancar. Ini dapat dilakukan lewat `--merge`, atau oleh Finance di *Pemetaan rasio*.
+- [x] **Penerapan `--merge` di production** atas izin eksplisit pemilik (3 Desember 2026):
+  - Pengaman sebelum penulisan: backup privat, hash logika dan skrip identik dengan commit, dan dry-run identik dengan hasil yang sudah diperiksa. Skrip berhenti sendiri bila ada yang berbeda.
+  - Hasil: aset lancar 27 → 37 (memuat akun piutang belum difakturkan; akun lama tetap), liabilitas lancar 13 → 23, aset cepat 14 → 17, persediaan 4 → 6, tenaga kerja 3 → 10, pinjaman berbunga 1 → 2.
+  - Pendapatan penjualan kredit tetap 3 akun. Status tetap PENDING (mode merge), menunggu tinjauan Finance.
+  - Bukti: audit `RATIO_MAPPING_AUTO` tercatat; dijalankan ulang tidak ada tambahan; berkas sementara di VM dihapus; log tanpa galat.
+  - Nilai 24 rasio KBA sebelum dan sesudah penggabungan identik, termasuk tanda "sementara", karena akun baru masih bersaldo nol.
 
 ## Tindak lanjut bisnis (bukan pekerjaan agent)
 
