@@ -309,6 +309,13 @@ Menu Accounting → *COA standar & cost center* memuat seluruh 173 akun dokumen 
 - **Katalog standar:**
   - Status setiap akun: *Aktif di COA*, *Terpetakan*, *Belum ada* atau *Kelompok*.
   - Administrator dapat mengaktifkan akun standar yang belum ada ke COA. COA dipakai bersama seluruh perusahaan. Akun lama tidak diubah kodenya, tidak ada jurnal yang dibentuk, dan akun kelompok (header) tidak dapat dipakai posting.
+  - Status *Belum ada* dihitung dari akun yang sudah dipakai. Akun standar yang padanannya belum pernah dipakai tetap berstatus *Belum ada*.
+- **Aturan aktivasi** (dipakai untuk KBA pada 3 Desember 2026; dapat dipakai untuk perusahaan lain):
+  - Aktifkan hanya akun rinci yang sesuai lini usaha perusahaan atau akun bersama/kantor pusat, dan yang belum punya padanan rinci di COA.
+  - Jangan aktifkan akun standar yang sudah punya padanan akun lama, termasuk yang belum dipakai, supaya tidak ada dua akun untuk hal yang sama.
+  - Utang pemasok tetap di satu akun kontrol, yaitu akun utang pada pengaturan posting, dengan buku pembantu per pemasok.
+  - Akun yang sudah diaktifkan tidak dapat dihapus atau dinonaktifkan dari aplikasi. Selama belum dipakai, nama dan kategorinya masih dapat diubah.
+- **Dasar pemetaan:** tetapkan padanan dari isi jurnal dan peran akun pada pengaturan posting, bukan dari namanya saja. Akun yang menggabungkan beberapa akun rinci dipetakan ke akun kelompok (*perlu dipecah*).
 - **Profit & cost center:**
   - Profit center ERP adalah cabang dan proyek/kontrak yang sudah ada. Daftar PC/PRJ di dokumen hanya contoh dan tidak diimpor.
   - Templat 11 cost center (CC-00 kantor pusat, CC-01 cleaning, CC-02 security, CC-03 katering) dapat dibuat sebagai master Departemen oleh Admin/Manager/HR.

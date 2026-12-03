@@ -81,10 +81,50 @@ Seluruh rantai merupakan fast-forward dari `main`. Isi PR #2 (Codex v9) sudah te
   - 0 kejadian `Transaction already closed`.
   - Dua galat Prisma yang tercatat adalah penolakan yang diharapkan dari uji negatif PAT: periode perusahaan lain dan nomor halaman tidak valid.
 
+## Pemetaan COA KBA dan aktivasi akun standar (3 Desember 2026)
+
+Atas permintaan pemilik ("isi pemetaan COA KBA dan aktifkan"), agent mengisi pemetaan dan mengaktifkan akun standar memakai akun Administrator.
+
+- Penulisan lewat API aplikasi yang sama dengan menu *COA standar & cost center*.
+- Tidak ada perubahan kode.
+- Tidak ada jurnal yang dibentuk dan tidak ada akun lama yang diubah.
+
+Checklist bukti:
+
+- [x] **Dasar keputusan:** isi jurnal KBA Januari–Oktober 2026, peran akun pada pengaturan posting, dan definisi dokumen COA. Usulan otomatis dikoreksi pada 13 akun.
+- [x] **Pemetaan:** 118 akun disimpan. Dari 62 akun yang dipakai KBA:
+  - 58 terpetakan; 19 di antaranya baru setara akun kelompok dan bertanda *perlu dipecah*;
+  - 4 dikonfirmasi tanpa padanan (akun penampung dan pajak tangguhan).
+- [x] **Aktivasi:** 49 akun standar rinci lini Cleaning dan akun bersama yang belum punya padanan. Yang tidak diaktifkan:
+  - 44 akun yang sudah punya padanan akun lama;
+  - 47 akun lini Security/Catering;
+  - 4 akun bersama khusus dapur/resto;
+  - 3 akun utang per jenis pemasok.
+- [x] **Hasil:** kontribusi pendapatan 2026 per lini bisnis adalah Cleaning Service 100%. COA bersama kini berisi 167 akun.
+- [x] **Lokal (:3000):** dry-run, penerapan, pemeriksaan ulang tanpa masalah, QA v12 lulus 7/7.
+- [x] **Production:**
+  - sebelum penerapan, data 118 akun identik dengan lokal;
+  - backup privat dibuat sebelum penulisan;
+  - penerapan dan pemeriksaan ulang tanpa masalah;
+  - audit: 1 pemetaan (118 perubahan), 1 aktivasi, 49 akun dibuat;
+  - log layanan tanpa galat.
+- [x] **PAT cloud (hanya baca) setelah penerapan:** 46 kelompok dari 8 skrip lulus pada percobaan pertama:
+  - v12: 7;
+  - v11: 5;
+  - v10: 5;
+  - kertas kerja v9: 7;
+  - v9: 6;
+  - v8: 4;
+  - v7: 5;
+  - v6: 7.
+
+  Halaman COA production menampilkan pemetaan tersimpan dan 167 akun aktif. Jumlah jurnal terposting dan keseimbangan debit/kredit buku besar tidak berubah.
+- Rincian per akun, dasar keputusan dan temuan yang perlu keputusan Finance ada di laporan privat `outputs/coa-kba-20261203/` (tidak masuk git).
+
 ## Tindak lanjut bisnis (bukan pekerjaan agent)
 
-- **Finance** meninjau usulan pemetaan COA dan menyimpannya. Dari pemetaan itulah pendapatan per lini bisnis dan CAT-03 terisi.
-- **Administrator** memutuskan akun standar mana yang diaktifkan ke COA bersama.
+- **Finance** meninjau pemetaan COA KBA yang sudah disimpan dan memutuskan temuan pada laporan privat. KCG dan KCL belum dipetakan karena belum ada jurnal.
+- **Administrator:** akun standar untuk KBA sudah diaktifkan. Aktivasi untuk lini usaha lain menunggu pemetaan perusahaan terkait.
 - **Direksi** memilih acuan target KPI (Master atau Dashboard) dan target minimum skor divisi.
 - **HR** mengisi *ID akun pengguna* pada master karyawan agar absensi dan pengajuan mobile dapat dipakai, serta melengkapi tanggal keluar karyawan nonaktif (MGT-04).
 - **Finance/Logistik** mulai memakai penerimaan barang (RECEIPT) atas PO. PO hasil impor Odoo harus diverifikasi dulu sebelum dapat ditautkan.
