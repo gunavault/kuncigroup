@@ -40,6 +40,10 @@ import {
   X,
   Download,
   Smartphone,
+  Radar,
+  Siren,
+  ClipboardList,
+  ClipboardCheck,
 } from "lucide-react";
 import { Button } from "./ui/button";
 import {
@@ -65,6 +69,8 @@ import { SettingsWorkspace } from "./settings-workspace";
 import { ModuleMiniDashboard } from "./module-mini-dashboard";
 import { KpiBoard } from "./kpi-board";
 import { ThreeWayMatchPanel } from "./three-way-match";
+import { MonitoringBoard } from "./monitoring-board";
+import { approverRoles, hrModules, issueHandlerRoles } from "@/lib/operations/field-rules";
 const icons: Record<string, typeof Wallet> = {
   MessagesSquare,
   Wallet,
@@ -85,6 +91,10 @@ const icons: Record<string, typeof Wallet> = {
   MapPin,
   ShieldCheck,
   Wrench,
+  Radar,
+  Siren,
+  ClipboardList,
+  ClipboardCheck,
 };
 export type AppState = {
   insights: {
@@ -209,8 +219,41 @@ const formatDate = (s: string) =>
     year: "numeric",
     timeZone: "Asia/Jakarta",
   });
+const stampLabels: Record<string, string> = {
+  score: "Skor inspeksi (%)", targetScore: "Target skor area (%)", areaType: "Jenis area", checklistTemplateId: "Master checklist",
+  slaResponseMinutes: "Target respons (menit)", slaResolutionMinutes: "Target penyelesaian (menit)", categoryName: "Kategori",
+  responded: "Respons awal", resolved: "Penyelesaian", reopened: "Dibuka kembali", closedAt: "Ditutup", closedBy: "Ditutup oleh",
+  periodEnd: "Akhir periode", dueDate: "Batas kirim", frequency: "Frekuensi", submittedAt: "Dikirim", onTime: "Ketepatan waktu",
+  instructionAt: "Instruksi penagihan diajukan", instructionBy: "Instruksi oleh", invoiceRecordId: "Invoice ERP", invoiceLinkedAt: "Invoice ditautkan",
+  durationDays: "Lama pengerjaan (hari)", documentsMissing: "Dokumen kurang", clientName: "Nama klien (sumber)", sourceInvoiceValue: "Nilai invoice (lembar)",
+  sourceInvoiceDate: "Tgl invoice (lembar)", sourceInvoiceSentDate: "Tgl kirim invoice (lembar)", sourcePaidDate: "Tgl bayar (lembar)", sourcePaidAmount: "Jumlah bayar (lembar)",
+  sourcePaymentMethod: "Metode bayar (lembar)", sourcePaymentStatus: "Status pembayaran (lembar)", sourceOutstanding: "Outstanding (lembar)", sourceInstructionDate: "Tgl instruksi (lembar)",
+  sourceDataCheck: "Cek data (lembar)", sourceCorrectionNote: "Catatan perbaikan (lembar)", sourceDateIssues: "Tanggal sumber perlu dicek", sourceRow: "Baris sumber",
+};
+const wib = (iso: string) => `${new Date(iso).toLocaleString("id-ID", { day: "2-digit", month: "short", year: "numeric", hour: "2-digit", minute: "2-digit", timeZone: "Asia/Jakarta" })} WIB`;
+/** Readable detail values: option labels, master names, checklist answers and workflow stamps. */
+function displayValue(module: string, key: string, value: unknown, masters: { id: string; name: string }[]): string {
+  if (value === null || value === undefined || value === "") return "—";
+  const field = definitions.find((m) => m.key === module)?.fields.find((f) => f.key === key);
+  if (field?.labels && typeof value === "string") return field.labels[value] ?? value;
+  if (key === "checklistResults" && Array.isArray(value))
+    return value.map((r) => `${(r as { pass?: boolean }).pass ? "✓" : "✗"} ${String((r as { item?: string }).item ?? "")}`).join(" · ");
+  if (["responded", "resolved"].includes(key) && typeof value === "object") {
+    const s = value as { at?: string; name?: string; minutes?: number; note?: string };
+    return [s.at ? wib(s.at) : "", s.name ?? "", typeof s.minutes === "number" ? `${s.minutes} menit sejak laporan` : "", s.note ?? ""].filter(Boolean).join(" · ");
+  }
+  if (key === "reopened" && Array.isArray(value)) return `${value.length} kali; terakhir: ${String((value.at(-1) as { reason?: string })?.reason ?? "")}`;
+  if (key === "onTime" && typeof value === "boolean") return value ? "Tepat waktu" : "Terlambat";
+  if (typeof value === "string" && (field?.type === "datetime-local" || ["submittedAt", "closedAt"].includes(key)) && !Number.isNaN(Date.parse(value))) return wib(value);
+  const master = masters.find((m) => m.id === value);
+  if (master) return master.name;
+  return typeof value === "object" ? JSON.stringify(value) : String(value);
+}
 export default function OperationWorkspace() {
   const kindRef = useRef("PRODUCT");
+  // Only the latest workspace load may update the screen: a slower earlier response (e.g. the previous
+  // company's snapshot) must not overwrite the company the user just switched to.
+  const loadSeq = useRef(0);
   const [employeeScope,setEmployeeScope]=useState("current");
   const [masterInfo,setMasterInfo]=useState<Master|null>(null);
   const [forcePassword, setForcePassword] = useState(false);
@@ -273,6 +316,7 @@ export default function OperationWorkspace() {
     p = page,
     q = query,
   ) {
+    const seq = ++loadSeq.current;
     setLoading(true);
     setError("");
     try {
@@ -296,6 +340,7 @@ export default function OperationWorkspace() {
         params.set("module", v);
       const r = await fetch(`/api/operations?${params}`);
       const body = await r.json();
+      if (seq !== loadSeq.current) return;
       if (r.status === 401) {
         setLogin(true);
         return;
@@ -318,9 +363,9 @@ export default function OperationWorkspace() {
         else setSourceFiles(b.files);
       }
     } catch (e) {
-      setError(e instanceof Error ? e.message : "Koneksi gagal.");
+      if (seq === loadSeq.current) setError(e instanceof Error ? e.message : "Koneksi gagal.");
     } finally {
-      setLoading(false);
+      if (seq === loadSeq.current) setLoading(false);
     }
   }
   useEffect(() => {
@@ -416,8 +461,19 @@ export default function OperationWorkspace() {
   async function transition(r: RecordData, action: string) {
     const rd = (r.data ?? {}) as Record<string, unknown>;
     let reason: string | null | undefined =
-      action === "reject" ? prompt("Alasan penolakan") : action === "withdraw" ? prompt("Alasan penarikan pengajuan (minimal 10 karakter)") : undefined;
-    if (["reject", "withdraw"].includes(action) && !reason) return;
+      action === "reject" ? prompt("Alasan penolakan") : action === "withdraw" ? prompt("Alasan penarikan pengajuan (minimal 10 karakter)")
+        : action === "respond" ? prompt("Catatan respons awal (opsional), misalnya petugas yang dikirim")
+          : action === "resolve" ? prompt("Uraian penyelesaian issue (minimal 10 karakter)")
+            : action === "reopen" ? prompt("Alasan membuka kembali issue (minimal 10 karakter)") : undefined;
+    if (["reject", "withdraw", "resolve", "reopen"].includes(action) && !reason) return;
+    if (action === "respond" && reason === null) return;
+    // Closing a job order links the sales invoice issued for it (empty only for complimentary jobs).
+    let invoice: string | undefined;
+    if (action === "post" && r.module === "jobs") {
+      const answer = prompt("Nomor invoice penjualan yang diterbitkan untuk job order ini (kosongkan hanya untuk komplimen)", String(rd.invoiceNumber ?? ""));
+      if (answer === null) return;
+      invoice = answer.trim();
+    }
     // 3-way matching: show the exceptions first and ask for the approval reason they require.
     if (action === "approve" && r.module === "purchase" && ["RECEIPT", "BILL"].includes(String(rd.documentType ?? ""))) {
       try {
@@ -459,6 +515,7 @@ export default function OperationWorkspace() {
         version: r.version,
         action,
         reason,
+        ...(invoice !== undefined ? { invoice } : {}),
       });
       setDetail(null);
       await load();
@@ -498,8 +555,22 @@ export default function OperationWorkspace() {
   const editable = state && !["AUDITOR"].includes(state.role);
   const canManage =
     state && ["ADMIN", "MANAGER", "HR", "FINANCE"].includes(state.role);
-  const canEditMasterKind=(k:string)=>!!state&&(["EMPLOYEE","DEPARTMENT","POSITION"].includes(k)?["ADMIN","MANAGER","HR"].includes(state.role):["ADMIN","MANAGER","FINANCE","SUPERVISOR"].includes(state.role));
-  const canCreateModule=(key:string)=>!!state&&state.role!=="AUDITOR"&&(state.assignedRole==="EMPLOYEE"?employeeModules.has(key):state.role==="STAFF"?["cash-advance","expenses","attendances","timesheets","project","quality","maintenance"].includes(key):state.role==="HR"?["attendances","timesheets","shifts"].includes(key):true);
+  // Field documents (issues, operational reports) are verified by operations; HR acts on its own modules only.
+  const canManageRecord = (r: RecordData) =>
+    Boolean(state) &&
+    approverRoles(r.module).includes(state!.role as never) &&
+    !(state!.role === "HR" && !hrModules.includes(r.module));
+  // Staff only receive their own employee master, so a visible assignee means the issue is assigned to them.
+  const isAssignee = (r: RecordData) =>
+    state?.role === "STAFF" && masters.some((m) => m.kind === "EMPLOYEE" && m.id === r.data.assigneeId);
+  const canRespond = (r: RecordData) =>
+    Boolean(state) && r.module === "issues" && r.status === "SUBMITTED" &&
+    (state!.actor.superuser || issueHandlerRoles.includes(state!.role as never) || isAssignee(r));
+  const canReopen = (r: RecordData) =>
+    Boolean(state) && r.module === "issues" && r.status === "SUBMITTED" && Boolean(r.data.resolved) &&
+    (canRespond(r) || r.actorId === state!.actor.id);
+  const canEditMasterKind=(k:string)=>!!state&&(["EMPLOYEE","DEPARTMENT","POSITION","MANPOWER_PLAN"].includes(k)?["ADMIN","MANAGER","HR"].includes(state.role):["ADMIN","MANAGER","FINANCE","SUPERVISOR"].includes(state.role));
+  const canCreateModule=(key:string)=>!!state&&state.role!=="AUDITOR"&&(state.assignedRole==="EMPLOYEE"?employeeModules.has(key):state.role==="STAFF"?["cash-advance","expenses","attendances","timesheets","project","quality","maintenance","issues","site-reports","jobs"].includes(key):state.role==="HR"?hrModules.includes(key):true);
   const displayMasters = masters.filter(
     (m) =>
       m.kind === currentKind &&
@@ -586,7 +657,7 @@ export default function OperationWorkspace() {
             pencatatan.
           </p>
           <div className="login-chips">
-            <span>19 aplikasi</span>
+            <span>{modules.length} aplikasi</span>
             <span>Multi-company</span>
             <span>Hak akses per pengguna</span>
           </div>
@@ -967,7 +1038,7 @@ export default function OperationWorkspace() {
                     <>
                       <div className="section-label">
                         <h2>Aplikasi Anda</h2>
-                        <span>19 aplikasi · satu alur kerja</span>
+                        <span>{modules.length} aplikasi · satu alur kerja</span>
                       </div>
                       <div className="app-grid">
                         {state.modules.map((m) => {
@@ -1225,9 +1296,34 @@ export default function OperationWorkspace() {
               {view === "attendances" && (
                 <div className="report-toolbar">
                   <Button variant="outline" onClick={() => navigate("shifts")}>
-                    Jadwal sif personel
+                    Jadwal sif & plotting area
+                  </Button>
+                  <Button variant="outline" onClick={() => navigate("monitoring")}>
+                    <Radar size={15} /> Monitoring absensi & plotting
                   </Button>
                 </div>
+              )}
+              {view === "employees" && (
+                <div className="report-toolbar">
+                  <Button variant="outline" onClick={() => navigate("deployments")}>
+                    Penempatan / mutasi personel
+                  </Button>
+                </div>
+              )}
+              {view === "monitoring" && !state.actor.mustChangePassword && (
+                <MonitoringBoard
+                  key={`monitoring-${company}`}
+                  company={company}
+                  branch={branch}
+                  canTemplate={["ADMIN", "MANAGER"].includes(state.role) && state.permissions.companyWide}
+                  onCreate={(module) => setRecordEditor({ module })}
+                  onNavigate={(v) => navigate(v)}
+                  onMasters={(k) => {
+                    kindRef.current = k;
+                    setKind(k);
+                    navigate(k === "EMPLOYEE" ? "employees" : "masters");
+                  }}
+                />
               )}
               {view === "pos" && (
                 <div className="report-toolbar">
@@ -1815,18 +1911,13 @@ export default function OperationWorkspace() {
             )}
             <dl className="detail-fields">
               {Object.entries(detail.data).map(([key, value]) => (
-                <div key={key}>
+                <div key={key} className={key === "checklistResults" ? "full-width" : undefined}>
                   <dt>
                     {definitions
                       .find((m) => m.key === detail.module)
-                      ?.fields.find((f) => f.key === key)?.label ?? key}
+                      ?.fields.find((f) => f.key === key)?.label ?? stampLabels[key] ?? key}
                   </dt>
-                  <dd>
-                    {masters.find((m) => m.id === value)?.name ??
-                      (typeof value === "object"
-                        ? JSON.stringify(value)
-                        : String(value ?? "—"))}
-                  </dd>
+                  <dd>{displayValue(detail.module, key, value, masters)}</dd>
                 </div>
               ))}
             </dl>
@@ -1893,7 +1984,7 @@ export default function OperationWorkspace() {
                 disabled={busy}
                 onClick={() => void transition(detail, "submit")}
               >
-                Ajukan persetujuan
+                {detail.module === "jobs" ? "Ajukan instruksi penagihan" : detail.module === "issues" ? "Laporkan issue" : detail.module === "site-reports" ? "Kirim laporan" : "Ajukan persetujuan"}
               </Button>
             )}
             {detail.status === "SUBMITTED" &&
@@ -1909,7 +2000,22 @@ export default function OperationWorkspace() {
                   Verifikasi OPS
                 </Button>
               )}
-            {canManage && detail.status === "SUBMITTED" && (
+            {canRespond(detail) && !detail.data.responded && !detail.data.resolved && (
+              <Button variant="outline" disabled={busy} onClick={() => void transition(detail, "respond")}>
+                Catat respons awal
+              </Button>
+            )}
+            {canRespond(detail) && !detail.data.resolved && (
+              <Button disabled={busy} onClick={() => void transition(detail, "resolve")}>
+                Catat penyelesaian
+              </Button>
+            )}
+            {canReopen(detail) && (
+              <Button variant="outline" disabled={busy} onClick={() => void transition(detail, "reopen")}>
+                Buka kembali
+              </Button>
+            )}
+            {canManageRecord(detail) && detail.status === "SUBMITTED" && (
               <>
                 <Button
                   variant="outline"
@@ -1932,22 +2038,22 @@ export default function OperationWorkspace() {
                   }
                   onClick={() => void transition(detail, "approve")}
                 >
-                  Setujui
+                  {detail.module === "issues" ? "Verifikasi penyelesaian" : detail.module === "site-reports" ? "Terima laporan" : detail.module === "jobs" ? "Terima instruksi penagihan" : "Setujui"}
                 </Button>
               </>
             )}
-            {canManage && detail.status === "APPROVED" && (
+            {(["issues", "site-reports", "jobs"].includes(detail.module) ? canManageRecord(detail) : canManage) && detail.status === "APPROVED" && (
               <>
               <Button variant="outline" disabled={busy} onClick={() => void transition(detail, "reject")}>Tolak persetujuan</Button>
               <Button
                 disabled={
                   busy ||
-                  (financialModules.has(detail.module) &&
+                  ((financialModules.has(detail.module) || detail.module === "jobs") &&
                     !["ADMIN", "FINANCE"].includes(state.role))
                 }
                 onClick={() => void transition(detail, "post")}
               >
-                <Check size={15} /> Post / finalisasi
+                <Check size={15} /> {detail.module === "jobs" ? "Tautkan invoice & tutup" : "Post / finalisasi"}
               </Button>
               </>
             )}

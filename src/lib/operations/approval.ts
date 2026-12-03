@@ -31,6 +31,18 @@ export const workflowKeys = [
   "quotaOverride",
   "matchOverride",
   "receiptOverride",
+  // Field documents (v13): issue handling stamps and report submission time.
+  "responded",
+  "resolved",
+  "reopened",
+  "closedAt",
+  "closedBy",
+  "submittedAt",
+  "onTime",
+  "instructionAt",
+  "instructionBy",
+  "invoiceRecordId",
+  "invoiceLinkedAt",
 ] as const;
 export const tierLabel: Record<ApprovalTier, string> = {
   MANAGER: "Manager",

@@ -38,7 +38,7 @@ export async function operationSnapshot(
   if (!company) throw new Error("Perusahaan tidak tersedia.");
   const allowedMasterKinds =
     role === "STAFF"
-      ? ["PARTNER", "PRODUCT", "WAREHOUSE", "PROJECT", "BOM", "ASSET"]
+      ? ["PARTNER", "PRODUCT", "WAREHOUSE", "PROJECT", "BOM", "ASSET", "AREA", "CHECKLIST", "ISSUE_CATEGORY", "REPORT_TYPE"]
       : Object.keys(masterDefinitions);
   let masterWhere = {
     companyId,
@@ -92,7 +92,7 @@ export async function operationSnapshot(
       : role === "HR"
         ? {
             module: {
-              in: ["attendances", "timesheets", "shifts", "project", "quality"],
+              in: ["attendances", "timesheets", "shifts", "deployments", "project", "quality"],
             },
           }
         : {};

@@ -12,7 +12,7 @@ test("the master KPI catalogue has 27 indicators and every division weighs 100%"
     if (k.polarity === "HIGHER") assert.ok(k.targetIdeal >= k.targetMin, k.code);
     if (k.polarity === "LOWER") assert.ok(k.targetIdeal <= k.targetMin, k.code);
   }
-  for (const m of ["sales", "purchase", "inventory", "accounting", "employees", "attendances", "shifts", "quality", "maintenance", "pos", "manufacturing", "project", "timesheets", "expenses", "payments"]) assert.ok(kpisForModule(m).length > 0, m);
+  for (const m of ["sales", "purchase", "inventory", "accounting", "employees", "attendances", "shifts", "quality", "maintenance", "pos", "manufacturing", "project", "timesheets", "expenses", "payments", "monitoring", "issues", "site-reports", "jobs"]) assert.ok(kpisForModule(m).length > 0, m);
   assert.equal(kpisForModule("dashboards").length, 27);
 });
 

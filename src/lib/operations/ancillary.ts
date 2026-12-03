@@ -2,6 +2,7 @@ import type { Prisma } from "@prisma/client";
 import { authorizeCompany, type Actor } from "../auth";
 import { amount, cents } from "../money";
 import { json, object, str, type Tx } from "./shared";
+import { handoverStatus } from "./field-ops";
 
 type Document = Prisma.BusinessRecordGetPayload<{ include: { lines: true } }>;
 type Notify = (
@@ -44,6 +45,11 @@ export async function operationalEffects(
       throw new Error(
         "Cabang serah terima harus sama dengan cabang penerima aset.",
       );
+    const project = str(d.projectId)
+      ? await tx.masterRecord.findFirstOrThrow({
+          where: { id: str(d.projectId), companyId: r.companyId, kind: "PROJECT", active: true },
+        })
+      : null;
     await tx.masterRecord.update({
       where: { id: asset.id },
       data: {
@@ -54,6 +60,9 @@ export async function operationalEffects(
           custodian: employee.name,
           location: d.location,
           condition: d.condition,
+          // The handover condition is the latest evidence of the equipment's readiness.
+          ...(handoverStatus[str(d.condition)] ? { equipmentStatus: handoverStatus[str(d.condition)], lastStatusRecord: r.number } : {}),
+          ...(project ? { projectId: project.id } : {}),
           lastHandover: r.number,
         }),
       },

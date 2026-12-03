@@ -32,6 +32,19 @@ import { operationalEffects } from "./ancillary";
 import { historicalWindow, inWindow } from "../working-paper-ledger";
 import { linkPurchaseOrder, documentExceptions, covered } from "../three-way-match";
 import {
+  prepareFieldRecord,
+  prepareFieldMaster,
+  submitFieldRecord,
+  issueAction,
+  approveFieldRecord,
+  approverRoles,
+  fieldNotice,
+  postFieldRecord,
+  linkJobInvoice,
+  hrModules,
+  supervisorEditableModules,
+} from "./field-ops";
+import {
   modulePolicy,
   requiredTier,
   meetsTier,
@@ -49,6 +62,9 @@ const staffModules = new Set([
   "project",
   "quality",
   "maintenance",
+  "issues",
+  "site-reports",
+  "jobs",
 ]);
 export async function audit(
   tx: Tx,
@@ -135,7 +151,7 @@ export async function saveMaster(actor: Actor, input: unknown) {
   authorizeCompany(
     actor,
     companyId,
-    ["EMPLOYEE","DEPARTMENT","POSITION"].includes(kind)
+    ["EMPLOYEE","DEPARTMENT","POSITION","MANPOWER_PLAN"].includes(kind)
       ? ["ADMIN", "MANAGER", "HR"]
       : ["ADMIN", "MANAGER", "FINANCE", "SUPERVISOR"],
     str(s.branchId) || null,
@@ -220,12 +236,15 @@ export async function saveMaster(actor: Actor, input: unknown) {
           throw new Error("Semua bahan harus barang persediaan.");
       }
     }
+    // Areas, manpower plans and stock limits follow their site's branch unless one was chosen.
+    const branchId = await prepareFieldMaster(tx, companyId, kind, data, id, str(s.branchId) || null, s.active !== false);
+    if (branchId) authorizeCompany(actor, companyId, undefined, branchId);
     const values = {
       companyId,
       kind,
       code,
       name,
-      branchId: str(s.branchId) || null,
+      branchId,
       data: json(data),
       active: s.active !== false,
     };
@@ -279,7 +298,7 @@ export async function saveRecord(actor: Actor, input: unknown) {
     ["AUDITOR", "HR"].includes(role) &&
     !(
       role === "HR" &&
-      ["attendances", "timesheets", "shifts"].includes(s.module)
+      hrModules.includes(s.module)
     )
   )
     throw new Error("Peran ini tidak dapat membuat transaksi.");
@@ -312,6 +331,7 @@ export async function saveRecord(actor: Actor, input: unknown) {
     if (setting?.enabled === false)
       throw new Error("Modul sedang dinonaktifkan.");
     await validateReferences(tx, s.companyId, s.module, data, actor);
+    await prepareFieldRecord(tx, s, data);
     if (role === "STAFF" && data.employeeId) {
       const employee = await referenceGuard(
         tx,
@@ -366,7 +386,9 @@ export async function saveRecord(actor: Actor, input: unknown) {
     if (
       existing &&
       existing.actorId !== actor.id &&
-      !["ADMIN", "MANAGER", "FINANCE", "HR"].includes(role)
+      !["ADMIN", "MANAGER", "FINANCE", "HR"].includes(role) &&
+      // Supervisors complete issue, report and job-order drafts raised by their field staff.
+      !(role === "SUPERVISOR" && supervisorEditableModules.has(s.module))
     )
       throw new Error("Dokumen hanya dapat diedit pembuatnya.");
     const lines = [];
@@ -669,7 +691,7 @@ export async function transitionRecord(actor: Actor, input: unknown) {
       throw new Error("Auditor hanya dapat membaca data.");
     if (
       role === "HR" &&
-      !["attendances", "timesheets", "shifts"].includes(r.module)
+      !hrModules.includes(r.module)
     )
       throw new Error("Transaksi di luar kewenangan HR.");
     if (Number(s.version) !== r.version)
@@ -683,6 +705,7 @@ export async function transitionRecord(actor: Actor, input: unknown) {
     )
       throw new Error("Modul dinonaktifkan.");
     let status: WorkflowStatus;
+    let fieldMessage: string | null = null;
     const company = await tx.company.findUniqueOrThrow({
       where: { id: companyId },
       select: { settings: true },
@@ -719,6 +742,11 @@ export async function transitionRecord(actor: Actor, input: unknown) {
             `Pemegang kasbon masih memiliki kasbon terbuka (${open.map((o) => o.number).join(", ")}). Selesaikan pertanggungjawaban atau pengembalian sisa lebih dahulu.`,
           );
       }
+      await submitFieldRecord(tx, actor, r, d);
+      status = "SUBMITTED";
+    } else if (["respond", "resolve", "reopen"].includes(action)) {
+      // Issue handling while open: the status stays SUBMITTED, the stamps are audited.
+      fieldMessage = await issueAction(tx, actor, role, r, d, action, s);
       status = "SUBMITTED";
     } else if (action === "verify") {
       if (!policy?.requireOpsVerification)
@@ -745,13 +773,14 @@ export async function transitionRecord(actor: Actor, input: unknown) {
         );
     } else if (action === "approve") {
       if (r.status !== "SUBMITTED") throw new Error("Dokumen belum diajukan.");
-      if (!["ADMIN", "MANAGER", "FINANCE", "HR"].includes(role))
+      if (!approverRoles(r.module).includes(role))
         throw new Error("Memerlukan hak persetujuan.");
+      approveFieldRecord(actor, r, d);
       if (!actor.superuser && r.actorId === actor.id)
         throw new Error("Pembuat tidak dapat menyetujui pengajuannya sendiri.");
       if (
         role === "HR" &&
-        !["attendances", "timesheets", "shifts"].includes(r.module)
+        !hrModules.includes(r.module)
       )
         throw new Error("HR tidak dapat menyetujui transaksi ini.");
       if (
@@ -825,7 +854,7 @@ export async function transitionRecord(actor: Actor, input: unknown) {
     } else if (action === "reject") {
       if (
         !["SUBMITTED", "APPROVED"].includes(r.status) ||
-        !["ADMIN", "MANAGER", "FINANCE", "HR"].includes(role)
+        !approverRoles(r.module).includes(role)
       )
         throw new Error("Penolakan tidak diizinkan.");
       if (str(s.reason).trim().length < 3)
@@ -877,6 +906,8 @@ export async function transitionRecord(actor: Actor, input: unknown) {
         !["ADMIN", "MANAGER", "SUPERVISOR", "HR", "FINANCE"].includes(role)
       )
         throw new Error("Tidak memiliki hak finalisasi.");
+      // Job orders close by linking the issued sales invoice (stamped on the document).
+      if (r.module === "jobs") await linkJobInvoice(tx, role, actor, r, d, s);
       await effects(tx, actor, r);
       status = "POSTED";
     } else throw new Error("Aksi dokumen tidak dikenal.");
@@ -886,7 +917,7 @@ export async function transitionRecord(actor: Actor, input: unknown) {
         status,
         version: { increment: 1 },
         ...(action === "approve" ? { approvedBy: actor.id } : ["reject", "withdraw"].includes(action) ? { approvedBy: null } : {}),
-        ...(["reject", "approve", "verify", "withdraw"].includes(action)
+        ...(["reject", "approve", "verify", "withdraw", "submit", "respond", "resolve", "reopen"].includes(action) || (action === "post" && r.module === "jobs")
           ? { data: json(d) }
           : {}),
       },
@@ -896,7 +927,8 @@ export async function transitionRecord(actor: Actor, input: unknown) {
       tx,
       actor,
       companyId,
-      action === "verify" ? "DOCUMENT_OPS_VERIFIED" : action === "withdraw" ? "DOCUMENT_WITHDRAWN" : `DOCUMENT_${status}`,
+      action === "verify" ? "DOCUMENT_OPS_VERIFIED" : action === "withdraw" ? "DOCUMENT_WITHDRAWN"
+        : action === "respond" ? "ISSUE_RESPONDED" : action === "resolve" ? "ISSUE_RESOLVED" : action === "reopen" ? "ISSUE_REOPENED" : `DOCUMENT_${status}`,
       id,
       {
         number: r.number,
@@ -910,7 +942,9 @@ export async function transitionRecord(actor: Actor, input: unknown) {
           : {}),
       },
     );
-    if (["submit", "approve", "verify"].includes(action)) {
+    const custom = fieldMessage ?? fieldNotice(r, d, action);
+    if (custom) await notify(tx, companyId, r.branchId, custom, id);
+    else if (["submit", "approve", "verify"].includes(action)) {
       const pendingTier = policy
         ? requiredTier(policy, cents(r.amount))
         : null;
@@ -935,6 +969,7 @@ async function effects(tx: Tx, actor: Actor, r: FullRecord) {
   const total = cents(r.amount);
   let settled = 0n;
   await operationalEffects(tx, actor, r, notify);
+  await postFieldRecord(tx, actor, r, d);
   for (const f of definitions.find((m) => m.key === module)?.fields ?? []) {
     if (f.master && d[f.key]) {
       const master = await referenceGuard(tx, companyId, f.master, d[f.key]);
@@ -1267,7 +1302,9 @@ async function effects(tx: Tx, actor: Actor, r: FullRecord) {
         tx,
         companyId,
         branchId,
-        `QC gagal pada ${r.number}: ${str(d.checklist)}. Lot terkait dikarantina.`,
+        d.areaId
+          ? `Inspeksi area ${r.number} gagal: skor ${str(d.score)}% di bawah target ${str(d.targetScore)}%. Temuan: ${str(d.checklist).slice(0, 300)}. Tindakan koreksi: ${str(d.correctiveAction).slice(0, 300)}`
+          : `QC gagal pada ${r.number}: ${str(d.checklist)}. Lot terkait dikarantina.`,
         r.id,
       );
   } else if (module === "maintenance") {
@@ -1280,6 +1317,7 @@ async function effects(tx: Tx, actor: Actor, r: FullRecord) {
           ...object(asset.data),
           nextMaintenance: d.nextDueDate ?? "",
           lastMaintenance: r.date.toISOString().slice(0, 10),
+          ...(str(d.conditionAfter) ? { equipmentStatus: str(d.conditionAfter), lastStatusRecord: r.number } : {}),
         }),
       },
     });

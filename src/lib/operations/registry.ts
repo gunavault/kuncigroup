@@ -11,6 +11,8 @@
     | "textarea";
   required?: boolean;
   options?: string[];
+  /** Indonesian display labels for stored option codes. */
+  labels?: Record<string, string>;
   master?: string;
   hint?: string;
 };
@@ -33,6 +35,88 @@ const f = (
   required = false,
   extra: Partial<Field> = {},
 ): Field => ({ key, label, type, required, ...extra });
+/** Option codes with Indonesian labels shared by the monitoring masters and documents. */
+const choice = (labels: Record<string, string>) => ({ options: Object.keys(labels), labels });
+export const equipmentStatusLabels: Record<string, string> = {
+  READY: "Siap pakai",
+  NEEDS_SERVICE: "Perlu servis",
+  UNDER_REPAIR: "Dalam perbaikan",
+  DAMAGED: "Rusak",
+  LOST: "Hilang",
+  DISPOSED: "Dihapuskan",
+};
+export const areaTypeLabels: Record<string, string> = {
+  LOBBY: "Lobi & resepsionis",
+  TOILET: "Toilet & sanitasi",
+  OFFICE: "Ruang kerja / kantor",
+  PANTRY: "Pantry & dapur",
+  CORRIDOR: "Koridor & tangga",
+  PARKING: "Area parkir",
+  OUTDOOR: "Luar ruang & taman",
+  SPORTS: "Fasilitas olahraga / tribun",
+  STORAGE: "Gudang & ruang servis",
+  OTHER: "Lainnya",
+};
+export const issuePriorityLabels: Record<string, string> = { LOW: "Rendah", MEDIUM: "Sedang", HIGH: "Tinggi", CRITICAL: "Kritis" };
+export const issueSourceLabels: Record<string, string> = {
+  CLIENT: "Keluhan klien / pengguna gedung",
+  INTERNAL: "Temuan internal",
+  INSPECTION: "Temuan inspeksi area",
+};
+export const reportFrequencyLabels: Record<string, string> = { DAILY: "Harian", WEEKLY: "Mingguan (Senin–Minggu)", MONTHLY: "Bulanan" };
+export const materialClassLabels: Record<string, string> = {
+  CHEMICAL: "Chemical / bahan kimia",
+  CONSUMABLE: "Consumable / bahan habis pakai",
+  TOOL: "Alat kerja habis pakai",
+  SPAREPART: "Suku cadang mesin",
+  OTHER: "Lainnya",
+};
+export const clientCategoryLabels: Record<string, string> = {
+  KUNCI_PROPERTY: "Kunci Properti",
+  AGENT_PROPERTY: "Agen properti",
+  NEW_RECOMMENDATION: "Baru / rekomendasi",
+  MEMBER: "Member",
+  EXISTING: "Klien existing",
+  LANUD: "Lanud / instansi",
+  COMPLIMENT: "Komplimen (tanpa tagihan)",
+};
+export const serviceTypeLabels: Record<string, string> = {
+  GENERAL_CLEANING: "General cleaning",
+  GC_ADD_ON: "General cleaning + add on",
+  ADD_ON_DETAILING: "Add on / detailing",
+  CARPET: "Cuci karpet",
+  SOFA_MATTRESS: "Sofa & kasur",
+  MAN_POWER: "Man power",
+  AIRCRAFT: "Aircraft cleaning",
+  CAR_POLISH: "Cuci poles mobil",
+  SURVEY: "Survey",
+  OTHER: "Lainnya",
+};
+export const jobStatusLabels: Record<string, string> = {
+  NOT_STARTED: "Belum mulai",
+  IN_PROGRESS: "Berjalan",
+  WAITING: "Selesai, menunggu dokumen/proses",
+  COMPLETED: "Selesai",
+  CANCELED: "Dibatalkan",
+};
+/** Documents OPS hands over with a billing instruction (checked boxes of the GC monitoring sheet). */
+export const jobDocumentLabels: Record<string, string> = {
+  docChecklist: "GC ceklis",
+  docJobReport: "Job report",
+  docFuelForm: "Fuel form",
+  docFuelRecap: "Fuel recap",
+  docSo: "SO",
+  docPhotos: "Dokumentasi",
+};
+export const hazardClassLabels: Record<string, string> = {
+  NONE: "Tidak berbahaya",
+  IRRITANT: "Iritan",
+  CORROSIVE: "Korosif",
+  FLAMMABLE: "Mudah terbakar",
+  TOXIC: "Beracun",
+  OXIDIZER: "Oksidator",
+  OTHER: "Bahaya lain",
+};
 export const modules: ModuleDefinition[] = [
   {
     key: "discuss",
@@ -154,6 +238,10 @@ export const modules: ModuleDefinition[] = [
       }),
       f("destinationId", "Gudang tujuan (transfer)", "select", false, {
         master: "WAREHOUSE",
+      }),
+      f("projectId", "Proyek / site pemakai", "select", false, {
+        master: "PROJECT",
+        hint: "Untuk pengeluaran (ISSUE): atribusi pemakaian material/chemical ke site. Bila kosong, diisi dari proyek gudang asal.",
       }),
       f("reason", "Alasan mutasi", "textarea", true),
     ],
@@ -324,15 +412,36 @@ export const modules: ModuleDefinition[] = [
     color: "teal",
     fields: [
       f("projectId", "Proyek", "select", false, { master: "PROJECT" }),
+      f("areaId", "Area diinspeksi", "select", false, {
+        master: "AREA",
+        hint: "Isi untuk inspeksi kebersihan area: skor = poin lulus ÷ total poin; hasil LULUS bila skor ≥ target area.",
+      }),
+      f("inspectionBy", "Pihak pemeriksa", "select", false, choice({
+        SUPERVISOR: "Supervisor / leader site",
+        QA: "QA internal",
+        CLIENT_JOINT: "Inspeksi bersama klien",
+      })),
+      f("checklistResults", "Checklist per butir", "textarea", false, {
+        hint: "Butir diambil dari master checklist sesuai jenis area; bobot mengikuti master.",
+      }),
+      f("totalPoints", "Total poin maksimal", "number", false, {
+        hint: "Diisi manual hanya bila jenis area belum memiliki master checklist.",
+      }),
+      f("passedPoints", "Poin lulus", "number"),
       f("lotId", "ID lot (receiving)"),
       f("temperature", "Suhu terukur (°C)", "number"),
       f("minimum", "Batas suhu minimum (°C)", "number"),
       f("maximum", "Batas suhu maksimum (°C)", "number"),
-      f("result", "Hasil pemeriksaan", "select", true, {
+      f("result", "Hasil pemeriksaan", "select", false, {
         options: ["PASS", "FAIL"],
+        labels: { PASS: "Lulus", FAIL: "Gagal" },
+        hint: "Wajib untuk pemeriksaan bahan/lot. Inspeksi area: dihitung otomatis dari skor.",
       }),
       f("checklist", "Hasil checklist / temuan", "textarea", true),
-      f("correctiveAction", "Tindakan koreksi", "textarea"),
+      f("correctiveAction", "Tindakan koreksi", "textarea", false, {
+        hint: "Wajib (min. 10 karakter) sebelum finalisasi inspeksi area yang gagal.",
+      }),
+      f("attachmentId", "Foto bukti (opsional)"),
     ],
   },
   {
@@ -345,12 +454,109 @@ export const modules: ModuleDefinition[] = [
     fields: [
       f("assetId", "Aset", "select", true, { master: "ASSET" }),
       f("maintenanceType", "Jenis", "select", true, {
-        options: ["PREVENTIVE", "CORRECTIVE"],
+        options: ["PREVENTIVE", "CORRECTIVE", "INSPECTION"],
+        labels: { PREVENTIVE: "Preventif (terjadwal)", CORRECTIVE: "Korektif (perbaikan)", INSPECTION: "Pemeriksaan kelaikan" },
       }),
       f("dueDate", "Jadwal servis", "date", true),
       f("nextDueDate", "Servis berikutnya", "date"),
       f("cost", "Biaya servis", "number"),
+      f("conditionAfter", "Status alat setelah pekerjaan", "select", false, {
+        ...choice(equipmentStatusLabels),
+        hint: "Memperbarui status kesiapan alat saat dokumen difinalisasi.",
+      }),
       f("result", "Hasil pekerjaan", "textarea", true),
+    ],
+  },
+  {
+    key: "monitoring",
+    name: "Monitoring",
+    subtitle: "Stok, alat, absensi, personel, kebersihan, laporan & issue",
+    group: "Lapangan",
+    icon: "Radar",
+    color: "blue",
+    fields: [],
+  },
+  {
+    key: "issues",
+    name: "Issue & Keluhan",
+    subtitle: "Tiket keluhan, respons, penyelesaian & SLA",
+    group: "Lapangan",
+    icon: "Siren",
+    color: "orange",
+    fields: [
+      f("projectId", "Proyek / site", "select", true, { master: "PROJECT" }),
+      f("areaId", "Area / zona", "select", false, { master: "AREA" }),
+      f("categoryId", "Kategori issue", "select", true, {
+        master: "ISSUE_CATEGORY",
+        hint: "Target respons dan penyelesaian (SLA) diambil dari kategori saat issue dicatat.",
+      }),
+      f("priority", "Prioritas", "select", true, choice(issuePriorityLabels)),
+      f("source", "Sumber laporan", "select", true, {
+        ...choice(issueSourceLabels),
+        hint: "Keluhan klien menjadi dasar KPI CLN-03 (waktu penanganan keluhan).",
+      }),
+      f("reportedAt", "Waktu laporan diterima", "datetime-local", true, {
+        hint: "WIB. Tanggal transaksi harus sama dengan tanggal laporan diterima.",
+      }),
+      f("reporterName", "Pelapor (nama / jabatan)"),
+      f("assetId", "Alat terkait (kerusakan alat)", "select", false, { master: "ASSET" }),
+      f("assigneeId", "Penanggung jawab", "select", false, { master: "EMPLOYEE" }),
+      f("description", "Uraian issue", "textarea", true),
+      f("attachmentId", "Foto bukti (opsional)"),
+    ],
+  },
+  {
+    key: "site-reports",
+    name: "Laporan Operasional",
+    subtitle: "Laporan harian, mingguan & bulanan per site",
+    group: "Lapangan",
+    icon: "ClipboardList",
+    color: "teal",
+    fields: [
+      f("reportTypeId", "Jenis laporan", "select", true, { master: "REPORT_TYPE" }),
+      f("projectId", "Proyek / site", "select", true, { master: "PROJECT" }),
+      f("periodStart", "Awal periode laporan", "date", true, {
+        hint: "Harian: tanggal kegiatan; mingguan: hari Senin; bulanan: tanggal 1. Akhir periode dihitung otomatis.",
+      }),
+      f("summary", "Ringkasan kegiatan", "textarea", true),
+      f("manpower", "Personel bertugas", "number"),
+      f("constraints", "Kendala & tindak lanjut", "textarea"),
+      f("attachmentId", "Lampiran laporan (opsional)"),
+    ],
+  },
+  {
+    key: "jobs",
+    name: "Job Order & Penagihan",
+    subtitle: "SO, pekerjaan, dokumen penagihan & pembayaran",
+    group: "Komersial",
+    icon: "ClipboardCheck",
+    color: "blue",
+    fields: [
+      f("partnerId", "Klien", "select", true, { master: "PARTNER" }),
+      f("contactPhone", "No. WhatsApp kontak", "text", false, { hint: "Format 62…; nomor kurang dari 12 digit ditandai untuk dicek." }),
+      f("clientCategory", "Kategori klien", "select", true, choice(clientCategoryLabels)),
+      f("serviceType", "Jenis layanan", "select", true, choice(serviceTypeLabels)),
+      f("quotationRef", "No. quotation"),
+      f("quotationDate", "Tanggal quotation", "date"),
+      f("quotationValue", "Nilai quotation", "number"),
+      f("soNumber", "No. SO", "text", false, { hint: "Wajib sebelum instruksi penagihan." }),
+      f("woDate", "Tanggal WO (naik grup)", "date"),
+      f("bookingDate", "Tanggal pengerjaan", "date", true),
+      f("finishDate", "Tanggal selesai", "date"),
+      f("projectId", "Proyek / kontrak (opsional)", "select", false, { master: "PROJECT" }),
+      f("description", "Deskripsi pekerjaan", "textarea", true),
+      f("address", "Alamat pekerjaan", "textarea", true),
+      f("crew", "Petugas", "textarea", false, { hint: "Nama dipisah koma/titik koma; jumlah dihitung otomatis bila Jumlah petugas kosong." }),
+      f("crewCount", "Jumlah petugas", "number"),
+      f("jobStatus", "Status pekerjaan", "select", true, choice(jobStatusLabels)),
+      f("statusNote", "Keterangan", "textarea"),
+      ...Object.entries(jobDocumentLabels).map(([key, label]) => f(key, `Dokumen: ${label}`, "checkbox")),
+      f("docContract", "Dokumen: copy kontrak", "checkbox"),
+      f("docQuotation", "Dokumen: copy quotation", "checkbox"),
+      f("docOther", "Dokumen lain (mis. timesheet)"),
+      f("attachmentId", "Lampiran dokumen (opsional)"),
+      f("invoiceNumber", "No. invoice penjualan", "text", false, { hint: "Ditautkan ke invoice Sales saat Finance memfinalisasi job order." }),
+      f("paymentTermDays", "Termin bayar (hari)", "number", false, { hint: "Dipakai bila invoice dan klien belum memiliki jatuh tempo/termin." }),
     ],
   },
 ];
@@ -383,9 +589,14 @@ export const handoverModule: ModuleDefinition = {
   fields: [
     f("assetId", "Aset", "select", true, { master: "ASSET" }),
     f("employeeId", "Penerima aset", "select", true, { master: "EMPLOYEE" }),
+    f("projectId", "Proyek / site penempatan", "select", false, {
+      master: "PROJECT",
+      hint: "Memperbarui site penempatan alat saat serah terima difinalisasi.",
+    }),
     f("location", "Lokasi penempatan", "text", true),
     f("condition", "Kondisi", "select", true, {
       options: ["GOOD", "DAMAGED", "NEEDS_SERVICE"],
+      labels: { GOOD: "Baik / siap pakai", DAMAGED: "Rusak", NEEDS_SERVICE: "Perlu servis" },
     }),
     f("notes", "Catatan serah terima", "textarea"),
   ],
@@ -400,8 +611,29 @@ export const shiftModule: ModuleDefinition = {
   fields: [
     f("employeeId", "Karyawan", "select", true, { master: "EMPLOYEE" }),
     f("projectId", "Proyek", "select", true, { master: "PROJECT" }),
+    f("areaId", "Area plotting", "select", false, {
+      master: "AREA",
+      hint: "Area/zona tugas dalam proyek yang sama (plotting area personel).",
+    }),
     f("startAt", "Mulai sif", "datetime-local", true),
     f("endAt", "Selesai sif", "datetime-local", true),
+  ],
+};
+export const deploymentModule: ModuleDefinition = {
+  key: "deployments",
+  name: "Penempatan personel",
+  subtitle: "Mutasi / rotasi personel antar site",
+  group: "SDM",
+  icon: "Users",
+  color: "pink",
+  fields: [
+    f("employeeId", "Karyawan", "select", true, { master: "EMPLOYEE" }),
+    f("projectId", "Site / proyek tujuan", "select", true, { master: "PROJECT" }),
+    f("areaId", "Area utama di site tujuan (opsional)", "select", false, { master: "AREA" }),
+    f("effectiveDate", "Berlaku mulai", "date", true, {
+      hint: "Finalisasi dilakukan pada atau setelah tanggal berlaku; master karyawan diperbarui saat itu.",
+    }),
+    f("reason", "Alasan penempatan", "textarea", true),
   ],
 };
 export const posCloseModule: ModuleDefinition = {
@@ -422,6 +654,7 @@ export const definitions = [
   paymentModule,
   handoverModule,
   shiftModule,
+  deploymentModule,
   posCloseModule,
 ];
 export const masterDefinitions: Record<
@@ -519,6 +752,17 @@ export const masterDefinitions: Record<
       f("managementFee", "Management fee", "checkbox", false, {
         hint: "Baris invoice dengan barang ini dikelompokkan pada seksi Management Fee di PDF.",
       }),
+      f("materialClass", "Kelompok material", "select", false, {
+        ...choice(materialClassLabels),
+        hint: "Dasar monitoring stok chemical & consumable per site.",
+      }),
+      f("hazardClass", "Klasifikasi bahaya (chemical)", "select", false, {
+        ...choice(hazardClassLabels),
+        hint: "Bahan berbahaya wajib memiliki referensi Lembar Data Keselamatan Bahan (LDKB/SDS) sesuai Kepmenaker 187/1999.",
+      }),
+      f("sdsReference", "Referensi LDKB / SDS"),
+      f("dilution", "Rasio pengenceran"),
+      f("ppe", "APD wajib saat penggunaan"),
     ],
   },
   EMPLOYEE: {
@@ -530,6 +774,10 @@ export const masterDefinitions: Record<
       f("departmentId", "Master departemen", "select", false, {master:"DEPARTMENT"}),
       f("positionId", "Master jabatan", "select", false, {master:"POSITION"}),
       f("deploymentCode", "Kode penempatan"),
+      f("projectId", "Proyek / site penempatan", "select", false, {
+        master: "PROJECT",
+        hint: "Dasar rekap formasi dan absensi per site. Mutasi antar site dicatat melalui Penempatan personel.",
+      }),
       f("resignedAt", "Tanggal resign", "date"),
       f("location", "Lokasi kerja"),
       f("joinedAt", "Tanggal bergabung", "date"),
@@ -556,6 +804,10 @@ export const masterDefinitions: Record<
       }),
       f("odooCode", "Kode lokasi Odoo", "text", false, {
         hint: "Rujukan silang ke kode gudang Odoo (mis. KBAHO, KLHP) untuk rekonsiliasi migrasi.",
+      }),
+      f("projectId", "Proyek / site yang dilayani", "select", false, {
+        master: "PROJECT",
+        hint: "Pengeluaran stok dari gudang ini diatribusikan ke proyek tersebut bila dokumen tidak menyebut proyek.",
       }),
     ],
   },
@@ -590,6 +842,12 @@ export const masterDefinitions: Record<
       f("nextMaintenance", "Servis berikutnya", "date"),
       f("assetScope", "Ruang lingkup aset", "select", false, {
         options: ["HEAD_OFFICE", "PROJECT"],
+        labels: { HEAD_OFFICE: "Kantor pusat", PROJECT: "Site / proyek" },
+      }),
+      f("projectId", "Proyek / site penempatan", "select", false, { master: "PROJECT" }),
+      f("equipmentStatus", "Status kesiapan alat", "select", false, {
+        ...choice(equipmentStatusLabels),
+        hint: "Siap pakai menjadi dasar KPI CLN-05. Diperbarui otomatis oleh maintenance dan serah terima.",
       }),
       f("fiscalGroup", "Kelompok harta fiskal", "select", false, {
         options: [
@@ -610,6 +868,92 @@ export const masterDefinitions: Record<
       f("productId", "Produk hasil", "select", true, { master: "PRODUCT" }),
       f("outputQuantity", "Jumlah hasil standar", "number", true),
       f("ingredients", "Bahan baku per hasil standar", "textarea", true),
+    ],
+  },
+  AREA: {
+    label: "Area kerja / zona",
+    fields: [
+      f("projectId", "Proyek / site", "select", true, { master: "PROJECT" }),
+      f("areaType", "Jenis area", "select", true, choice(areaTypeLabels)),
+      f("floor", "Lantai / blok"),
+      f("sizeM2", "Luas (m²)", "number"),
+      f("requiredPersonnel", "Kebutuhan personel per sif", "number", false, {
+        hint: "Dasar pemenuhan plotting area per sif.",
+      }),
+      f("cleaningFrequency", "Frekuensi pembersihan per hari", "number"),
+      f("targetScore", "Target skor inspeksi (%)", "number", false, {
+        hint: "Kosong = 90% (target minimum KPI CLN-01).",
+      }),
+      f("notes", "Catatan area", "textarea"),
+    ],
+  },
+  CHECKLIST: {
+    label: "Checklist inspeksi kebersihan",
+    fields: [
+      f("areaType", "Jenis area", "select", true, {
+        options: ["GENERAL", ...Object.keys(areaTypeLabels)],
+        labels: { GENERAL: "Umum (semua area tanpa checklist khusus)", ...areaTypeLabels },
+      }),
+      f("items", "Butir pemeriksaan", "textarea", true, {
+        hint: "Satu butir per baris. Bobot opsional 1–10: 'Lantai bersih dan kering = 2' (bawaan 1).",
+      }),
+    ],
+  },
+  ISSUE_CATEGORY: {
+    label: "Kategori issue / keluhan",
+    fields: [
+      f("responseMinutes", "Target respons (menit)", "number", true),
+      f("resolutionMinutes", "Target penyelesaian (menit)", "number", true, {
+        hint: "KPI CLN-03 (master): ideal ≤ 10 menit, minimum ≤ 20 menit sejak laporan masuk hingga selesai.",
+      }),
+      f("division", "Divisi", "select", false, {
+        options: ["CLEANING", "SECURITY", "CATERING", "MANAGEMENT"],
+        labels: { CLEANING: "Cleaning service", SECURITY: "Security", CATERING: "Catering", MANAGEMENT: "Manajemen" },
+      }),
+      f("description", "Keterangan", "textarea"),
+    ],
+  },
+  REPORT_TYPE: {
+    label: "Jenis laporan wajib",
+    fields: [
+      f("frequency", "Frekuensi", "select", true, choice(reportFrequencyLabels)),
+      f("dueDays", "Batas kirim (hari setelah periode berakhir)", "number", true),
+      f("audience", "Penerima laporan", "select", true, choice({ INTERNAL: "Internal / manajemen", CLIENT: "Klien" })),
+      f("projectId", "Khusus proyek (opsional)", "select", false, {
+        master: "PROJECT",
+        hint: "Kosong = wajib untuk semua proyek aktif (sesuai klaster bila diisi).",
+      }),
+      f("cluster", "Klaster proyek (opsional)", "select", false, {
+        options: ["CLEANING", "SECURITY", "CULINARY", "OTHER"],
+      }),
+      f("activeFrom", "Wajib mulai tanggal", "date", true, {
+        hint: "Periode sebelum tanggal ini tidak dihitung sebagai laporan belum masuk.",
+      }),
+      f("description", "Isi minimal laporan", "textarea"),
+    ],
+  },
+  MANPOWER_PLAN: {
+    label: "Formasi personel kontrak",
+    fields: [
+      f("projectId", "Proyek / site", "select", true, { master: "PROJECT" }),
+      f("positionId", "Jabatan", "select", false, {
+        master: "POSITION",
+        hint: "Kosong = kebutuhan total personel proyek tanpa rincian jabatan.",
+      }),
+      f("requiredCount", "Jumlah personel dibutuhkan", "number", true),
+      f("shiftPattern", "Pola sif / keterangan"),
+      f("validFrom", "Berlaku mulai", "date"),
+      f("validTo", "Berlaku sampai", "date"),
+      f("contractReference", "Referensi kontrak / adendum"),
+    ],
+  },
+  STOCK_LIMIT: {
+    label: "Batas stok per lokasi",
+    fields: [
+      f("warehouseId", "Gudang / site", "select", true, { master: "WAREHOUSE" }),
+      f("productId", "Barang / chemical", "select", true, { master: "PRODUCT" }),
+      f("minimum", "Stok minimum", "number", true),
+      f("maximum", "Stok maksimum", "number"),
     ],
   },
 };

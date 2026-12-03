@@ -1,6 +1,6 @@
 # Kunci Group ERP — dashboard dan siklus akuntansi jasa v9
 
-ERP kustom Next.js/PostgreSQL dengan 19 aplikasi, alur persetujuan, pembukuan berpasangan, dan pemisahan data perusahaan/cabang. Kajian Odoo digunakan sebagai referensi kebutuhan. Aplikasi ini bukan instalasi Odoo dan tidak menggunakan lisensi Odoo Enterprise.
+ERP kustom Next.js/PostgreSQL dengan 23 aplikasi, alur persetujuan, pembukuan berpasangan, dan pemisahan data perusahaan/cabang. Kajian Odoo digunakan sebagai referensi kebutuhan. Aplikasi ini bukan instalasi Odoo dan tidak menggunakan lisensi Odoo Enterprise.
 
 Pembaruan 25 November 2026 melanjutkan v7/v8: kartu utama memakai buku besar periode terakhir yang tersedia, dengan saldo kontrol piutang/kasbon dan tautan penelusuran. Register impor, angka buku besar dan rencana ditampilkan terpisah. Inventory menampilkan baris saldo stok sumber ketika lot operasional belum dibuka. *Accounting → Siklus jasa & CaLK* memuat aging AR/AP, rekonsiliasi akun kontrol, profitabilitas dan alokasi analitis site, biaya tenaga kerja, anggaran/aktual, rencana kas talangan, CaLK dan ekspor Excel/PDF. Lihat [LAPORAN_UJI_TUNTAS_V9.md](LAPORAN_UJI_TUNTAS_V9.md) untuk cakupan dan batas bukti.
 
@@ -9,6 +9,8 @@ Alamat publik sementara: **https://kunci-erp-45422633542.us-central1.run.app**. 
 Pembaruan 18 November 2026: enam workbook unggahan telah diperiksa dan diintegrasikan, dengan 20.759 catatan sumber, roster 221 karyawan dan hierarki Administrator/Direktur/Manager/Staf/Karyawan. Lihat [LAPORAN_UJI_TUNTAS_V3.md](LAPORAN_UJI_TUNTAS_V3.md) untuk jumlah, pengecualian sumber, penggunaan layar, matriks akses dan hasil pengujian.
 
 Pembaruan 19 November 2026: setiap 19 modul memiliki 4–6 kartu ringkasan. Hitungan memakai seluruh register yang diizinkan, mengikuti perusahaan/cabang/pengguna serta pencarian yang relevan. Nilai keuangan memakai jurnal POSTED; sumber dan estimasi tetap terpisah. Katalog bersama tetap tersedia saat memilih cabang. Lihat [LAPORAN_UJI_TUNTAS_V4.md](LAPORAN_UJI_TUNTAS_V4.md) dan [WORK_PLAN_V4.md](WORK_PLAN_V4.md). Excel/PPT berisi data nyata dan disimpan privat, tidak di GitHub.
+
+Pembaruan 3 Desember 2026 (v13): modul **Monitoring** merangkum stok material & chemical, peralatan, absensi & plotting area, personel, kebersihan area, laporan operasional, job order & penagihan, serta issue & keluhan. Tiga modul transaksi baru ditambahkan: Issue & Keluhan, Laporan Operasional, Job Order & Penagihan. KPI CLN-01, CLN-03 dan CLN-05 kini dapat dihitung otomatis dari dokumen. Lihat [KAJIAN_MONITORING_V13.md](KAJIAN_MONITORING_V13.md) dan [WORK_PLAN_V13.md](WORK_PLAN_V13.md).
 
 ## Kemampuan aplikasi
 
@@ -31,11 +33,15 @@ Pembaruan 19 November 2026: setiap 19 modul memiliki 4–6 kartu ringkasan. Hitu
 | Project | Master kontrak/proyek, WO, penanggung jawab, target, progres dan referensi BAST |
 | Timesheets | Jam mulai/selesai, alokasi proyek, biaya indikatif dan penolakan jam bertumpang tindih |
 | Attendances | Sif, GPS/akurasi, radius lokasi, pengecualian yang ditinjau, keterlambatan dan notifikasi |
-| Quality | Checklist, suhu minimum/maksimum, hasil PASS/FAIL, karantina lot dan tindakan koreksi sebelum pelepasan |
-| Maintenance | Jadwal preventif/korektif, hasil servis, utang biaya dan tanggal servis berikutnya |
-| Aplikasi mobile (`/m`) | PWA yang dapat dipasang: persetujuan, absensi GPS masuk/pulang, kasbon & klaim biaya dengan foto bukti, pindai barcode, KPI |
+| Quality | Inspeksi kebersihan area berskor per butir checklist (target per area), QC lot dengan suhu minimum/maksimum, karantina lot dan tindakan koreksi sebelum final |
+| Maintenance | Jadwal preventif/korektif/pemeriksaan kelaikan, status alat setelah pekerjaan, utang biaya dan tanggal servis berikutnya |
+| Monitoring | Delapan rekap bulanan: stok & chemical, peralatan, absensi & plotting area, personel, kebersihan area, laporan, job order & penagihan, issue; ekspor CSV; template master monitoring |
+| Issue & Keluhan | Tiket keluhan klien/temuan internal dengan SLA kategori, respons, penyelesaian, buka kembali dan verifikasi oleh orang lain |
+| Laporan Operasional | Laporan harian/mingguan/bulanan per site dengan batas kirim, cap waktu kirim dan kepatuhan per proyek |
+| Job Order & Penagihan | SO → pekerjaan → instruksi penagihan dengan dokumen → diterima Finance → tautan invoice Sales; aging, status bayar, cek silang dan cek kelengkapan data |
+| Aplikasi mobile (`/m`) | PWA yang dapat dipasang: persetujuan, absensi GPS masuk/pulang, kasbon & klaim biaya dengan foto bukti, lapor issue, pindai barcode, KPI |
 
-Pembayaran, serah terima aset, jadwal sif dan tutup sif POS tersedia sebagai alur pendukung. Dokumen transaksi dapat diunduh sebagai PDF; laporan keuangan tersedia dalam PDF/XLSX.
+Pembayaran, serah terima aset, jadwal sif (dengan plotting area), penempatan personel dan tutup sif POS tersedia sebagai alur pendukung. Dokumen transaksi dapat diunduh sebagai PDF; laporan keuangan tersedia dalam PDF/XLSX.
 
 ## Baseline sumber Drive v2 dan kehati-hatian pembukuan
 
