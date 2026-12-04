@@ -7,6 +7,7 @@ import {
   masterDefinitions,
   type Field,
 } from "@/lib/operations/registry";
+import { parseChecklistItems, inspectionScore } from "@/lib/operations/field-rules";
 export type Master = {
   id: string;
   companyId: string;
@@ -93,7 +94,19 @@ export function Fields({
     [error, setError] = useState("");
   return (
     <>
-      {fields.map((f) => (
+      {fields.map((f) => f.key === "checklistResults" ? (
+        // A group, not a <label>: clicks on item text must not activate the first button.
+        <div key={f.key} className="full-width field-group" role="group" aria-label={f.label}>
+          <span className="field-group-label">{f.label}</span>
+          <ChecklistResults
+            value={values[f.key]}
+            areaId={String(values.areaId ?? "")}
+            masters={masters}
+            onChange={(v) => onChange(f.key, v)}
+          />
+          {f.hint && <small>{f.hint}</small>}
+        </div>
+      ) : (
         <label
           key={f.key}
           className={f.type === "textarea" ? "full-width" : ""}
@@ -160,6 +173,8 @@ export function Fields({
               <option value="">Pilih {f.label.toLowerCase()}</option>
               {masters
                 .filter((m) => m.kind === f.master && m.active)
+                // Areas are offered for the selected project only.
+                .filter((m) => f.master !== "AREA" || !values.projectId || m.data.projectId === values.projectId)
                 .map((m) => (
                   <option value={m.id} key={m.id}>
                     {m.code} · {m.name}
@@ -174,7 +189,7 @@ export function Fields({
             >
               <option value="">Pilih…</option>
               {f.options?.map((v) => (
-                <option key={v}>{v}</option>
+                <option key={v} value={v}>{f.labels?.[v] ?? v}</option>
               ))}
             </select>
           ) : f.type === "textarea" ? (
@@ -278,6 +293,19 @@ export function Modal({
 }
 const today = () =>
   new Date(Date.now() + 7 * 3600000).toISOString().slice(0, 10);
+/**
+ * A Quality document is either a scored area inspection or a material/lot check: show only the fields of
+ * the chosen kind (manual points only when the area type has no master checklist).
+ */
+function visibleFields(module: string, fields: Field[], data: Record<string, unknown>, masters: Master[]) {
+  if (module !== "quality") return fields;
+  const areaId = String(data.areaId ?? "");
+  if (!areaId) return fields.filter((f) => !["checklistResults", "totalPoints", "passedPoints", "inspectionBy"].includes(f.key));
+  const area = masters.find((m) => m.id === areaId);
+  const lists = masters.filter((m) => m.kind === "CHECKLIST" && m.active);
+  const template = Boolean(area) && lists.some((m) => m.data.areaType === area!.data.areaType || m.data.areaType === "GENERAL");
+  return fields.filter((f) => !["lotId", "temperature", "minimum", "maximum", "result"].includes(f.key) && !(template && ["totalPoints", "passedPoints"].includes(f.key)));
+}
 export function RecordEditor({
   module,
   record,
@@ -339,6 +367,8 @@ export function RecordEditor({
           setBusy(true);
           setError("");
           try {
+            // Values typed in fields that are hidden for this kind of document are not sent.
+            const shown = new Set(visibleFields(module, def.fields, data, masters).map((f) => f.key));
             await onSubmit({
               id: record?.id,
               version: record?.version,
@@ -347,7 +377,7 @@ export function RecordEditor({
               module,
               title,
               date,
-              data,
+              data: Object.fromEntries(Object.entries(data).filter(([k]) => shown.has(k) || !def.fields.some((f) => f.key === k))),
               lines: def.lines
                 ? lines.map((l) => ({
                     ...l,
@@ -395,7 +425,7 @@ export function RecordEditor({
             </select>
           </label>
           <Fields
-            fields={def.fields}
+            fields={visibleFields(module, def.fields, data, masters)}
             values={data}
             onChange={field}
             masters={masters}
@@ -804,6 +834,66 @@ export function MasterEditor({
   );
 }
 
+/** Pass/fail per item of the master checklist for the selected area's type (weights from the master). */
+function ChecklistResults({
+  value,
+  areaId,
+  masters,
+  onChange,
+}: {
+  value: unknown;
+  areaId: string;
+  masters: Master[];
+  onChange: (v: { item: string; pass: boolean }[]) => void;
+}) {
+  const area = masters.find((m) => m.id === areaId && m.kind === "AREA");
+  if (!area) return <small>Pilih area untuk memuat butir checklist.</small>;
+  const lists = masters.filter((m) => m.kind === "CHECKLIST" && m.active);
+  const template =
+    lists.find((m) => m.data.areaType === area.data.areaType) ??
+    lists.find((m) => m.data.areaType === "GENERAL");
+  if (!template)
+    return <small>Belum ada master checklist untuk jenis area ini; isi total poin dan poin lulus secara manual.</small>;
+  let items: { item: string; weight: number }[] = [];
+  try {
+    items = parseChecklistItems(template.data.items);
+  } catch (e) {
+    return <span className="text-error">{e instanceof Error ? e.message : "Checklist tidak valid."}</span>;
+  }
+  const current = Array.isArray(value) ? (value as { item: string; pass: boolean }[]) : [];
+  const answer = (item: string) => current.find((r) => r.item.toLowerCase() === item.toLowerCase())?.pass;
+  const set = (item: string, pass: boolean) =>
+    onChange(
+      items
+        .map((i) => ({ item: i.item, pass: i.item === item ? pass : answer(i.item) }))
+        .filter((r): r is { item: string; pass: boolean } => typeof r.pass === "boolean"),
+    );
+  const total = items.reduce((s, i) => s + i.weight, 0);
+  const passed = items.reduce((s, i) => s + (answer(i.item) ? i.weight : 0), 0);
+  const done = items.every((i) => typeof answer(i.item) === "boolean");
+  return (
+    <span className="checklist-results">
+      <small>{template.code} · {template.name}</small>
+      {items.map((i) => (
+        <span className="checklist-row" key={i.item}>
+          <span>
+            {i.item}
+            {i.weight > 1 ? <em> · bobot {i.weight}</em> : null}
+          </span>
+          <span className="checklist-choice" role="group" aria-label={i.item}>
+            <button type="button" className={answer(i.item) === true ? "selected pass" : ""} aria-pressed={answer(i.item) === true} onClick={() => set(i.item, true)}>Lulus</button>
+            <button type="button" className={answer(i.item) === false ? "selected fail" : ""} aria-pressed={answer(i.item) === false} onClick={() => set(i.item, false)}>Gagal</button>
+          </span>
+        </span>
+      ))}
+      <small>
+        {done
+          ? `Skor ${inspectionScore(total, passed).toLocaleString("id-ID")}% (${passed} dari ${total} poin). Hasil akhir dihitung ulang saat disimpan.`
+          : `${items.filter((i) => typeof answer(i.item) === "boolean").length} dari ${items.length} butir dinilai.`}
+      </small>
+    </span>
+  );
+}
 function IngredientsEditor({
   value,
   masters,

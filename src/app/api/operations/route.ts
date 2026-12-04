@@ -20,7 +20,9 @@ import { moduleMiniDashboard } from "@/lib/operations/mini-dashboard";
 import { managementReport } from "@/lib/management-report";
 import { kpiBoard, saveKpiRealization, saveKpiPolicy, saveKpiNote } from "@/lib/kpi-board";
 import { coaStandardView, saveCoaMapping, activateStandardAccounts, applyCostCenterTemplate } from "@/lib/coa-mapping";
-import { mobileHome, mobileInbox, mobileLookup } from "@/lib/mobile";
+import { mobileHome, mobileInbox, mobileLookup, mobileIssueOptions } from "@/lib/mobile";
+import { monitoringView, applyMonitoringTemplate } from "@/lib/monitoring";
+import { hrModules } from "@/lib/operations/field-ops";
 import { threeWayView, threeWayLinkable, threeWayOrderLines, threeWayRecord, saveThreeWayPolicy } from "@/lib/three-way-match";
 import { bankReconciliation } from "@/lib/bank-reconciliation";
 import { finalizationStatus, updateFinalization, finalizationPermissions } from "@/lib/finalization";
@@ -62,10 +64,16 @@ export async function GET(req: Request) {
       return NextResponse.json(await bankReconciliation(actor, companyId, p.get("period") ?? "", p.get("account") || undefined), { headers: { "Cache-Control": "no-store" } });
     if (p.get("view") === "kpi")
       return NextResponse.json(await kpiBoard(actor, companyId, { month: p.get("month") || undefined, module: p.get("module") || undefined, trend: p.get("trend") === "1" }), { headers: { "Cache-Control": "no-store" } });
+    if (p.get("view") === "monitoring")
+      return NextResponse.json(await monitoringView(actor, companyId, {
+        tab: p.get("tab") || undefined, month: p.get("month") || undefined, date: p.get("date") || undefined, branchId: p.get("branch") || undefined,
+      }), { headers: { "Cache-Control": "no-store" } });
     if (p.get("view") === "mobile-home")
       return NextResponse.json(await mobileHome(actor, companyId), { headers: { "Cache-Control": "no-store" } });
     if (p.get("view") === "mobile-inbox")
       return NextResponse.json(await mobileInbox(actor, companyId), { headers: { "Cache-Control": "no-store" } });
+    if (p.get("view") === "mobile-issue-options")
+      return NextResponse.json(await mobileIssueOptions(actor, companyId), { headers: { "Cache-Control": "no-store" } });
     if (p.get("view") === "mobile-lookup")
       return NextResponse.json(await mobileLookup(actor, companyId, p.get("code") ?? ""), { headers: { "Cache-Control": "no-store" } });
     if (p.get("view") === "coa-standard")
@@ -110,9 +118,7 @@ export async function GET(req: Request) {
         throw new AccessError("Tidak diizinkan.");
       if (
         role === "HR" &&
-        !["attendances", "shifts", "timesheets", "project", "quality"].includes(
-          record.module,
-        )
+        ![...hrModules, "project", "quality"].includes(record.module)
       )
         throw new AccessError("Modul di luar akses HR.");
       return NextResponse.json({ record });
@@ -182,6 +188,7 @@ export async function POST(req: Request) {
     else if (action === "coaMapping") result = await saveCoaMapping(actor, { ...object(body.data), companyId });
     else if (action === "coaActivate") result = await activateStandardAccounts(actor, { ...object(body.data), companyId });
     else if (action === "costCenterTemplate") result = await applyCostCenterTemplate(actor, { ...object(body.data), companyId });
+    else if (action === "monitoringTemplate") result = await applyMonitoringTemplate(actor, { companyId });
     else if (action === "finalization") {
       authorizeCompany(actor, companyId, ["ADMIN", "FINANCE", "MANAGER"]);
       if (allowedBranches(actor, companyId).length)

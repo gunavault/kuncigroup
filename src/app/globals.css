@@ -2308,8 +2308,8 @@ tr.total td { font-weight: 700; border-top: 1px solid rgba(18, 59, 54, 0.25); }
 .m-note { color: var(--muted); font-size: 13px; }
 .m-lines { list-style: none; margin: 0; padding: 0; display: grid; gap: 6px; font-size: 13px; }
 .m-lines li { display: grid; gap: 2px; padding: 8px; background: #f6f8f7; border-radius: 8px; }
-.m-tabs { display: grid; grid-template-columns: 1fr 1fr; background: #e6ece9; border-radius: 12px; padding: 4px; gap: 4px; }
-.m-tabs button { min-height: 44px; border: 0; border-radius: 9px; background: transparent; font-size: 15px; font-weight: 600; color: var(--ink); }
+.m-tabs { display: grid; grid-auto-flow: column; grid-auto-columns: 1fr; background: #e6ece9; border-radius: 12px; padding: 4px; gap: 4px; }
+.m-tabs button { min-height: 44px; border: 0; border-radius: 9px; background: transparent; font-size: 15px; font-weight: 600; color: var(--ink); padding: 4px 6px; line-height: 1.2; }
 .m-tabs button.active { background: #fff; box-shadow: 0 1px 3px #1f3b2c22; }
 .m-geo { border-radius: 10px; padding: 10px 12px; display: grid; gap: 2px; background: #f0f3f1; }
 .m-geo.inside { background: #eaf5ee; color: #1f6b4a; }
@@ -2346,3 +2346,38 @@ tr.total td { font-weight: 700; border-top: 1px solid rgba(18, 59, 54, 0.25); }
 .m-kpi .panel { border-radius: 12px; }
 .m-main .kpi-grid { grid-template-columns: repeat(auto-fit, minmax(150px, 1fr)); }
 @media (max-width: 700px) { .kpi-board > .panel-heading { flex-direction: column; align-items: stretch; gap: 10px; } .kpi-board > .panel-heading .kpi-controls { justify-content: flex-start; } .kpi-board > .panel-heading .kpi-controls label { flex: 1 1 140px; } }
+
+/* v13 monitoring operasional */
+.monitoring-board .panel-heading { flex-wrap: wrap; gap: 12px; }
+.monitoring-controls { display: flex; flex-wrap: wrap; align-items: flex-end; gap: 10px; }
+.monitoring-controls label { display: grid; gap: 4px; font-size: 12px; color: #475569; }
+.monitoring-controls input { min-height: 36px; }
+.monitoring-tabs { display: flex; flex-wrap: wrap; gap: 8px; margin: 4px 0 14px; }
+.monitoring-actions { margin: 0 0 16px; flex-wrap: wrap; }
+.monitoring-cards { margin-bottom: 14px; }
+.monitoring-card.good { border-top-color: #2f8f5b; }
+.monitoring-card.warn { border-top-color: #c9871f; }
+.monitoring-card.bad { border-top-color: #c2410c; }
+.monitoring-notes { display: block; }
+.monitoring-notes p { margin: 0 0 6px; }
+.monitoring-notes p:last-child { margin-bottom: 0; }
+.monitoring-section { margin-top: 22px; min-width: 0; }
+.monitoring-section-head { display: flex; justify-content: space-between; align-items: flex-end; gap: 12px; margin-bottom: 8px; }
+.monitoring-section-head h3 { margin: 0; font-size: 15px; color: #173b32; }
+.monitoring-section-head p { margin: 4px 0 0; font-size: 12px; color: #64748b; }
+.monitoring-section .num { text-align: right; font-variant-numeric: tabular-nums; }
+.field-group { display: grid; gap: 6px; font-size: 12px; }
+.field-group-label { font-weight: 600; color: #233a36; }
+.checklist-results { display: grid; gap: 6px; }
+.checklist-row { display: flex; justify-content: space-between; align-items: center; gap: 12px; padding: 6px 8px; border: 1px solid #e3e9e6; border-radius: 8px; background: #fbfcfb; }
+.checklist-row em { color: #64748b; font-style: normal; font-size: 11px; }
+.checklist-choice { display: inline-flex; gap: 6px; flex-shrink: 0; }
+.checklist-choice button { min-height: 32px; padding: 4px 12px; border: 1px solid #d7dfdc; border-radius: 999px; background: #fff; font-size: 12px; cursor: pointer; }
+.checklist-choice button.selected.pass { background: #e6f3ef; border-color: #2f8f5b; color: #165c3a; font-weight: 600; }
+.checklist-choice button.selected.fail { background: #fde2e1; border-color: #c2410c; color: #8a2a0a; font-weight: 600; }
+.checklist-choice button:focus-visible { outline: 2px solid #176550; outline-offset: 2px; }
+@media (max-width: 600px) {
+  .monitoring-section-head { flex-direction: column; align-items: flex-start; }
+  .checklist-row { flex-direction: column; align-items: stretch; }
+  .checklist-choice button { flex: 1; min-height: 40px; }
+}

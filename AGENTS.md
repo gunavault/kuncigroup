@@ -28,15 +28,24 @@ This is the entry point for any coding agent (Claude Code, Codex, Cursor, …). 
 | [KAJIAN_PARITAS_ODOO_V10.md](KAJIAN_PARITAS_ODOO_V10.md) | v10: Odoo 19 reference — data, menus and capabilities taken over, and remaining gaps |
 | [WORK_PLAN_V11.md](WORK_PLAN_V11.md) | v10–v11 release: integrated KPI rules, production deploy and Odoo import evidence, business follow-ups |
 | [WORK_PLAN_V12.md](WORK_PLAN_V12.md) | v12 release: 3-way matching, standard COA & cost centers, executive KPI dashboard, mobile app (PWA), PR chain and evidence |
+| [KAJIAN_MONITORING_V13.md](KAJIAN_MONITORING_V13.md) | v13: analysis of the 7 operational monitoring capabilities, what was added, GC monitoring-sheet cross-check |
+| [WORK_PLAN_V13.md](WORK_PLAN_V13.md) | v13 release checklist: monitoring, issues, operational reports, job orders, evidence and pending approvals |
 
 ## Repository workflow required by the owner
 
 Before each logical change batch, `git fetch origin` and pull/merge current `main` without discarding local work. Use a feature branch. Run required checks, push all source changes and open a PR in `gunavault/kuncigroup`. Request review from and assign `gunavault`; do not merge your own PR. Never put private audit reports or source data in the public repository. Windows network credential helpers may require an approved shell; never print their output.
 
-`src/lib/operations/mini-dashboard.ts` contains complete scoped aggregates for all 19 modules. The 27 integrated KPIs (`src/lib/kpi-catalog.ts`, `src/lib/kpi-board.ts`) appear on the home summary, the full board in Dashboards and each module mini dashboard; automatic realizations are never overwritten by manual input. The KPI target profile (`_kpi_policy.profile`: MASTER default, DASHBOARD = executive document targets/weights, absolute CLN-04, annual MGT-04, ledger DSO for MGT-06) is set by Directors/Admins only; manual values store their unit and are ignored under a profile with another unit. Executive notes live in `_kpi:YYYY-MM.notes`. v12 additions:
+`src/lib/operations/mini-dashboard.ts` contains complete scoped aggregates for all 23 modules. The 27 integrated KPIs (`src/lib/kpi-catalog.ts`, `src/lib/kpi-board.ts`) appear on the home summary, the full board in Dashboards and each module mini dashboard; automatic realizations are never overwritten by manual input. The KPI target profile (`_kpi_policy.profile`: MASTER default, DASHBOARD = executive document targets/weights, absolute CLN-04, annual MGT-04, ledger DSO for MGT-06) is set by Directors/Admins only; manual values store their unit and are ignored under a profile with another unit. Executive notes live in `_kpi:YYYY-MM.notes`. v12 additions:
 - `src/lib/three-way-match.ts`: PO ↔ RECEIPT ↔ BILL matching. Receipts are evidence only (no journal, no stock; the bill still books stock and AP). Exceptions need an approval reason (`matchOverride`/`receiptOverride` are workflow keys) and are re-checked at posting.
 - `src/lib/coa-standard.ts` / `coa-mapping.ts`: the document's 180-row standard COA (X-XXXX codes allowed by `accountSchema`). Proposals are display-only; KPI/division revenue use Finance-saved mappings only. Activation into the global chart is Administrator-only and never renames old accounts.
 - `src/lib/mobile.ts` + `src/app/m/*`: the installable PWA. All writes go through `saveRecord`/`transitionRecord`. `public/sw.js` (scope `/m`) never caches `/api/*`. Icons come from `scripts/generate-pwa-icons.mjs`.
+
+v13 additions (monitoring):
+- `src/lib/monitoring/*`: eight scoped monthly recaps (`view=monitoring&tab=…`). Money only for ADMIN/MANAGER/FINANCE/AUDITOR; HR sees attendance, personnel and cleanliness; STAFF has no recap access. Empty sources stay empty (an unopened stock location is not zero; no invoice is overdue without a known due date).
+- New modules `monitoring`, `issues`, `site-reports`, `jobs`, aux `deployments`; masters AREA, CHECKLIST, ISSUE_CATEGORY, REPORT_TYPE, MANPOWER_PLAN, STOCK_LIMIT (CHECKLIST/ISSUE_CATEGORY/REPORT_TYPE are shared catalogs; AREA/MANPOWER_PLAN/STOCK_LIMIT inherit their project's/warehouse's branch).
+- Server-owned values are recomputed or written only by the workflow (`workflowKeys`): inspection score/result, issue SLA snapshot and `responded`/`resolved` stamps (actions `respond`/`resolve`/`reopen`), report `submittedAt`/`onTime`, job `instructionAt` and invoice link (`post` with `invoice`, Finance/Admin only).
+- Issues and reports are verified by ADMIN/MANAGER/SUPERVISOR (not Finance/HR); job orders by ADMIN/MANAGER/FINANCE; the resolver never verifies their own resolution.
+- KPI CLN-01/03/05 automatic (`src/lib/monitoring/kpi.ts`); CLN-05 needs ≥ 80% site units with a known status and the current month.
 
 Cards do not use paginated results. Accounting renders them in its separate workspace too. Shared catalogs have `branchId=null`; employees, warehouses and assets retain physical branch scope. Data migration `202611190001_company_catalog_scope` preserves imported catalogs' source location and excludes manually verified branch catalogs.
 
@@ -46,7 +55,7 @@ Cards do not use paginated results. Accounting renders them in its separate work
   - KBA, KCG and KCL are operational.
   - KBL is inactive.
   - DEMO is for training.
-- It has 19 modules (Sales, Purchase, Accounting, Inventory, POS, HR, …) on a shared engine with double-entry accounting.
+- It has 23 modules (Sales, Purchase, Accounting, Inventory, POS, HR, Monitoring, …) on a shared engine with double-entry accounting.
 - It is **not** Odoo. Odoo was only used as a requirements reference.
 
 ## Stack
@@ -76,7 +85,9 @@ src/app/                 App Router pages: / (workspace) and /accounting
 src/app/api/*/route.ts   JSON API: erp, operations, session, documents, files, export, barcode
 src/lib/accounting.ts    COA, journals, posting, reversal, period close
 src/lib/operations/      Module engine
-  registry.ts              module + field definitions (19 modules)
+  registry.ts              module + field definitions (23 modules)
+  field-rules.ts           pure v13 rules (checklist scores, report periods, equipment status, job billing); client-safe
+  field-ops.ts             v13 save/submit/transition/post rules for inspections, plotting, issues, reports, jobs, deployments
   engine.ts                saveMaster / saveRecord / transitionRecord, the audit trail
   approval.ts              approval matrix (OPS verify, Manager/Director/Admin limits), project quotas, NPWP
   stock.ts                 lots, FEFO, valuation
@@ -156,7 +167,7 @@ npm.cmd run build        # prisma generate + next build
 ## `scripts/` — read before running anything
 
 - **Maintained:**
-  - `local-db.ts`, `import-drive.ts`, `import-upload-v3.ts`, `workbook-reader.mjs`, `normalize-drive.mjs`, `prepare-upload-v3.mjs`, `enrich-master-v5.ts` (dry-run by default; `--apply` writes proven values only), `post-working-paper-kba-2026.ts` (dry-run by default; refuses to run twice), `import-bank-statement.ts` (bank statement workbook → BANK_STATEMENT facts; dry-run by default), `apply-ratio-mapping.ts` (automatic ratio account mapping; dry-run by default, keeps a Finance mapping unless `--replace`; `--merge` only adds missing suggestions, never removes entries and refuses a Finance-verified mapping. Do not use `--replace` on a reviewed company: the current rule leaves credit-sales revenue empty), `import-rab-budget.ts` (tender budgets per site → BUDGET_RAB facts; dry-run by default), `odoo-client.mjs` / `odoo-inventory.mjs` / `odoo-export.mjs` (read-only Odoo reference access; credentials from env or the private `data/odoo/access.json`; personal-data fields are refused at export), `import-odoo.ts` (Odoo export → masters, IMPORTED documents and STOCK_SNAPSHOT facts; dry-run by default, idempotent), `generate-pwa-icons.mjs` (renders the PWA icons with Playwright; re-run only when the mark changes).
+  - `local-db.ts`, `import-drive.ts`, `import-upload-v3.ts`, `workbook-reader.mjs`, `normalize-drive.mjs`, `prepare-upload-v3.mjs`, `enrich-master-v5.ts` (dry-run by default; `--apply` writes proven values only), `post-working-paper-kba-2026.ts` (dry-run by default; refuses to run twice), `import-bank-statement.ts` (bank statement workbook → BANK_STATEMENT facts; dry-run by default), `apply-ratio-mapping.ts` (automatic ratio account mapping; dry-run by default, keeps a Finance mapping unless `--replace`; `--merge` only adds missing suggestions, never removes entries and refuses a Finance-verified mapping. Do not use `--replace` on a reviewed company: the current rule leaves credit-sales revenue empty), `import-rab-budget.ts` (tender budgets per site → BUDGET_RAB facts; dry-run by default), `odoo-client.mjs` / `odoo-inventory.mjs` / `odoo-export.mjs` (read-only Odoo reference access; credentials from env or the private `data/odoo/access.json`; personal-data fields are refused at export), `import-odoo.ts` (Odoo export → masters, IMPORTED documents and STOCK_SNAPSHOT facts; dry-run by default, idempotent), `generate-pwa-icons.mjs` (renders the PWA icons with Playwright; re-run only when the mark changes), `import-gc-monitoring.ts` (GC monitoring workbook → IMPORTED job orders; dry-run by default, idempotent by SO/quotation number, detailed report only to outputs/data/tmp; never prints client names).
   - Report, verify and QA scripts: `report-import.ts`, `verify-*.ts`, `qa-*.{ts,mjs}`.
   - Smoke scripts (`smoke-*.ts`): they read the `SMOKE_URL` / `APP_PASSWORD` env vars.
 - **One-off patchers — DO NOT RUN.** These files string-replace code in `src/`, `prisma/schema.prisma` or `tests/`. They were already applied and re-running them corrupts code:

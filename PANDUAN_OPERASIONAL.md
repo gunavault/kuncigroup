@@ -367,3 +367,103 @@ Alamat: `/m` (misalnya `https://<alamat-aplikasi>/m`). Login memakai akun yang s
 - Semua tindakan di aplikasi mobile memakai aturan yang sama dengan versi web: pembuat tidak dapat menyetujui dokumennya sendiri, verifikator OPS tidak dapat sekaligus menyetujui, Finance memposting, dan cakupan perusahaan/cabang berlaku. Semua tindakan tercatat di jejak audit.
 - Data tidak disimpan di perangkat. Saat offline, aplikasi menampilkan halaman offline dan tidak ada transaksi yang tertunda.
 - Absensi dan pengajuan memerlukan master karyawan yang terhubung ke akun (field *ID akun pengguna* di master karyawan diisi HR).
+
+## Monitoring operasional (v13)
+
+Modul **Monitoring** merangkum delapan area per bulan:
+
+1. stok material & chemical;
+2. peralatan & mesin;
+3. absensi & plotting area;
+4. personel;
+5. kebersihan area;
+6. laporan operasional;
+7. job order & penagihan;
+8. issue & keluhan.
+
+Ketentuan akses dan tampilan:
+- Rekap mengikuti cakupan perusahaan/cabang pengguna.
+- Nilai rupiah hanya untuk Administrator, Direksi/Manager, Finance dan Auditor.
+- HR melihat tab absensi, personel dan kebersihan.
+- Staf dan karyawan mengisi data lewat modul masing-masing.
+- Setiap tab punya tombol pintas ke dokumen dan master yang mengisinya. Setiap tabel dapat diunduh sebagai CSV.
+
+**Persiapan master (sekali, lalu dipelihara):**
+
+| Master | Isi | Pengelola |
+|---|---|---|
+| Area kerja / zona | Proyek, jenis area, lantai, luas, kebutuhan personel per sif, frekuensi pembersihan, target skor (bawaan 90%) | Supervisor/Manager |
+| Checklist inspeksi kebersihan | Satu checklist aktif per jenis area (plus checklist Umum). Satu butir per baris; bobot opsional `= 2` | Manager |
+| Kategori issue / keluhan | Target respons dan penyelesaian (menit) | Manager |
+| Jenis laporan wajib | Frekuensi, batas kirim (hari setelah periode), penerima, proyek/klaster, tanggal mulai wajib | Manager |
+| Formasi personel kontrak | Proyek, jabatan, jumlah dibutuhkan, masa berlaku | HR/Manager |
+| Batas stok per lokasi | Gudang, barang, stok minimum/maksimum | Logistik/Manager |
+
+Tombol *Template master monitoring* (Administrator/Manager) memasang 7 checklist, 8 kategori issue dan 3 jenis laporan yang belum ada. Master yang sudah ada tidak diubah. Jenis laporan dibuat nonaktif: aktifkan dan isi tanggal mulai wajib setelah disepakati.
+
+**Stok material & chemical:**
+- Isi *Kelompok material* dan *Klasifikasi bahaya* pada barang. Bahan berbahaya wajib memiliki referensi LDKB/SDS (Kepmenaker 187/1999) dan sebaiknya APD.
+- Gudang site diisi *Proyek yang dilayani*. Pengeluaran stok (ISSUE) tanpa proyek otomatis memakai proyek gudang.
+- Lokasi yang saldonya belum pernah dibuka ditandai "Belum dibuka", tidak dianggap stok nol.
+
+**Peralatan:**
+- Isi *Ruang lingkup aset = Site/proyek*, *Proyek penempatan* dan *Status kesiapan alat* pada aset.
+- Status diperbarui otomatis oleh maintenance (*Status alat setelah pekerjaan*) dan serah terima aset (kondisi).
+- KPI CLN-05 baru dinilai bila minimal 80% unit alat site berstatus diketahui, dan hanya untuk bulan berjalan.
+
+**Absensi & plotting area:**
+- Jadwal sif kini memuat *Area plotting* (harus pada proyek sif yang sama).
+- Tab plotting menampilkan kebutuhan, terplot dan hadir per area untuk tanggal yang dipilih, serta personel terjadwal yang belum absen.
+- Rekap kehadiran bulanan memakai register absensi sumber dengan aturan yang sama dengan KPI CLN-06.
+
+**Personel:**
+- *Penempatan personel* (dari halaman Employees): karyawan, site tujuan, area, tanggal berlaku, alasan. Dokumen diajukan, disetujui, lalu difinalisasi pada atau setelah tanggal berlaku.
+- Saat final, proyek, lokasi dan cabang karyawan diperbarui dan riwayat penempatan disimpan.
+- Rincian kontrak/sertifikat hanya tampil untuk HR, Manager, Administrator dan Auditor.
+
+**Inspeksi kebersihan area (Quality):**
+1. Pilih *Area diinspeksi*; butir checklist sesuai jenis area muncul.
+2. Nilai setiap butir *Lulus/Gagal*. Skor = Σ bobot lulus ÷ Σ bobot. LULUS bila skor ≥ target area.
+3. Isi temuan, foto bukti bila ada, ajukan, lalu disetujui Manager.
+4. Inspeksi gagal wajib memiliki *Tindakan koreksi* (minimal 10 karakter) sebelum final.
+
+KPI CLN-01 dihitung otomatis dari inspeksi terverifikasi.
+
+**Laporan operasional:**
+1. Pilih jenis laporan, proyek dan awal periode (harian: tanggal; mingguan: Senin; bulanan: tanggal 1).
+2. *Kirim laporan*: waktu kirim dicap sistem dan ketepatan waktu dinilai terhadap batas kirim.
+3. Supervisor/Manager/Administrator menerima laporan.
+
+Satu laporan per jenis, proyek dan periode.
+
+**Job order & penagihan (lembar Pemantauan Laporan GC):**
+1. Admin membuat job order: klien, kategori, layanan, quotation/SO, tanggal WO dan pengerjaan, alamat, petugas.
+2. OPS memperbarui status, tanggal selesai dan centang dokumen: GC ceklis, job report, fuel form, fuel recap, SO, dokumentasi.
+3. *Ajukan instruksi penagihan*. Syaratnya: status Selesai, tanggal selesai, No. SO dan keenam dokumen lengkap.
+4. Finance *Terima instruksi penagihan*, menerbitkan invoice di Sales, lalu *Tautkan invoice & tutup* dengan nomor invoice. Nomor harus ada di Sales dengan klien yang sama; job komplimen ditutup tanpa invoice.
+
+Tab *Job order & penagihan* menampilkan:
+- perlu ditagih + aging;
+- status pembayaran dengan jatuh tempo dan sumber pembayarannya;
+- cek silang lembar vs ERP;
+- cek kelengkapan data (SO, klien, No. WA, petugas, status, tanggal, dokumen);
+- distribusi;
+- ringkasan bulanan.
+
+Jatuh tempo diambil dari invoice, lalu termin klien, lalu *Termin bayar* job. Tanpa jatuh tempo, invoice tidak dinyatakan terlambat.
+
+**Impor lembar Pemantauan Laporan GC:**
+- Jalankan dry-run dulu: `scripts/import-gc-monitoring.ts --file <xlsx>`. Simpan laporan rinci hanya ke `outputs/`.
+- `--apply` membuat job order IMPORTED yang idempoten (per No. SO, atau No. quotation bila SO kosong).
+- Perusahaan diambil dari prefiks invoice/quotation.
+- Klien diambil dari invoice ERP, atau dari nama yang sama persis.
+- Nilai invoice/pembayaran di lembar disimpan sebagai bukti sumber untuk cek silang.
+- Setiap job impor wajib diperiksa dan disimpan dengan catatan verifikasi sebelum masuk alur.
+
+**Issue & keluhan:**
+1. Pelapor (web atau aplikasi mobile *Pengajuan → Lapor issue*) mengisi proyek, area, kategori, prioritas, sumber, waktu laporan diterima dan uraian (foto opsional), lalu *Laporkan issue*.
+2. Supervisor/Manager/Administrator atau penanggung jawab *Catat respons awal*, lalu *Catat penyelesaian*. Waktu dicap sistem; target SLA diambil dari kategori saat issue dicatat.
+3. Pelapor dapat *Buka kembali* dengan alasan.
+4. Verifikasi penyelesaian dilakukan oleh orang lain selain penyelesai, lalu issue ditutup.
+
+KPI CLN-03 memakai keluhan klien yang terverifikasi.

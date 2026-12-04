@@ -13,6 +13,7 @@ import { authorizeCompany, allowedBranches, assignedRole, AccessError, type Acto
 import { atomic, object, json, str } from "./operations/shared";
 import { groupOf } from "./management-report";
 import { cateringFoodCost, divisionRevenue } from "./coa-mapping";
+import { cleanlinessKpi, complaintKpi, readinessKpi } from "./monitoring/kpi";
 import {
   consolidatedScore, DIVISION_TARGET, divisionLabel, divisionScore, divisionStatus, headlineCodes, kpiByCode, kpiScore, meetsMinimum,
   predicate, profileCatalog, profileLabel, type Division, type KpiDefinition, type TargetProfile,
@@ -203,6 +204,11 @@ async function automatic(companyId: string, month: string, codes: Set<string>, p
         : { value: null, basis: "Tidak ada karyawan aktif pada periode ini." };
     }
   }
+
+  // Monitoring documents (v13): scored area inspections, verified client complaints, equipment readiness.
+  if (codes.has("CLN-01")) out["CLN-01"] = await cleanlinessKpi(companyId, month);
+  if (codes.has("CLN-03")) out["CLN-03"] = await complaintKpi(companyId, month);
+  if (codes.has("CLN-05")) out["CLN-05"] = await readinessKpi(companyId, month);
 
   if (codes.has("CAT-03")) {
     const fc = await cateringFoodCost(companyId, month);

@@ -7,6 +7,7 @@ import { masterBranchScope } from "./master-scope";
 import { sourceScope } from "./source-data";
 import { userDirectory } from "./users";
 import { ledgerOverview } from "./ledger-overview";
+import { equipmentStatus } from "./field-ops";
 
 export type MetricCard = { key: string; label: string; value: string | null; format: "count" | "money"; detail: string };
 export type MiniDashboard = { module: string; scope: string; cards: MetricCard[]; updatedAt: string; sourceNote?: string };
@@ -32,7 +33,7 @@ export async function moduleMiniDashboard(actor: Actor, companyId: string, modul
   const now = options.asOf ?? new Date();
   let cards: MetricCard[];
   let sourceNote: string | undefined;
-  const hrModules = ["employees", "attendances", "timesheets", "project", "quality", "discuss", "apps", "settings"];
+  const hrModules = ["employees", "attendances", "timesheets", "project", "quality", "monitoring", "discuss", "apps", "settings"];
   // A hidden module must not become a side channel for aggregate financial data.
   if (role === "HR" && !hrModules.includes(module)) throw new AccessError("Modul di luar akses HR.");
   if (module === "discuss") {
@@ -81,6 +82,26 @@ export async function moduleMiniDashboard(actor: Actor, companyId: string, modul
       cards[4] = count("sourceReview", "Sumber stok perlu tinjauan", pending, "Pastikan stok fisik, biaya unit dan tanggal/lot sebelum membuka saldo. Kondisi karantina/kedaluwarsa belum dapat dinilai.");
       sourceNote = "Register stok sumber sudah tersedia. Saldo lot dan valuasi operasional menunggu bukti fisik serta persetujuan Finance; kosong tidak dianggap nol.";
     }
+  } else if (module === "monitoring") {
+    // Current WIB month across the seven monitoring areas; details live in the monitoring recaps.
+    const month = new Date(now.getTime() + 7 * 3600000).toISOString().slice(0, 7);
+    const from = new Date(`${month}-01T00:00:00Z`), to = new Date(Date.UTC(Number(month.slice(0, 4)), Number(month.slice(5)), 0));
+    const records = (m: string, extra: Prisma.BusinessRecordWhereInput = {}) => db.businessRecord.count({ where: { companyId, module: m, ...branch, ...(own ? { actorId: actor.id } : {}), ...extra } });
+    const [areas, inspections, openIssues, reports, assets, plans] = await Promise.all([
+      masterCount("AREA", { active: true }),
+      db.businessRecord.findMany({ where: { companyId, module: "quality", ...branch, ...(own ? { actorId: actor.id } : {}), status: { in: ["SUBMITTED", "APPROVED", "POSTED"] }, date: { gte: from, lte: to } }, select: { data: true } }),
+      records("issues", { status: "SUBMITTED" }),
+      records("site-reports", { status: { in: ["SUBMITTED", "APPROVED", "POSTED"] }, date: { gte: from, lte: to } }),
+      db.masterRecord.findMany({ where: { AND: [{ companyId, kind: "ASSET", active: true }, masterScope] }, select: { data: true } }),
+      masterCount("MANPOWER_PLAN", { active: true }),
+    ]);
+    const notReady = assets.filter(a => ["NEEDS_SERVICE", "UNDER_REPAIR", "DAMAGED", "LOST"].includes(equipmentStatus(a.data as Record<string, unknown>) ?? "")).length;
+    cards = [count("areas", "Area kerja aktif", areas, "Master area / zona untuk plotting dan inspeksi"),
+      count("inspections", "Inspeksi area bulan ini", inspections.filter(i => (i.data as Record<string, unknown>).areaId).length, `${month}; dokumen Quality berarea`),
+      count("openIssues", "Issue terbuka", openIssues, "Issue diajukan yang belum diverifikasi selesai"),
+      count("reports", "Laporan terkirim bulan ini", reports, `${month}; dokumen Laporan Operasional`),
+      count("notReady", "Alat tidak siap", notReady, "Perlu servis, dalam perbaikan, rusak atau hilang"),
+      count("plans", "Formasi personel aktif", plans, "Master formasi personel kontrak")];
   } else if (module === "apps") {
     const settings = await db.moduleSetting.findMany({ where: { companyId } });
     const enabled = new Set(modules.filter(m => settings.find(s => s.key === m.key)?.enabled !== false).map(m => m.key));
@@ -146,8 +167,38 @@ export async function moduleMiniDashboard(actor: Actor, companyId: string, modul
       cards[5] = count("sourceReview", "Hari sumber perlu tinjauan", await db.sourceFact.count({ where: { AND: [sourceWhere, { status: { in: ["REVIEW", "IMPORTED", "UNKNOWN", "UNMATCHED"] } }] } }), "Tidak dijumlahkan dengan dokumen operasional");
     }
     if (module === "manufacturing") cards[5] = count("bom", "Resep / BOM aktif", await masterCount("BOM", { active: true }));
+    if (module === "issues") {
+      const live = await db.businessRecord.findMany({ where: { ...where, status: { in: ["SUBMITTED", "APPROVED"] } }, select: { status: true, data: true } });
+      const open = live.filter(r => r.status === "SUBMITTED" && !(r.data as Record<string, unknown>).resolved);
+      const late = open.filter(r => { const d = r.data as Record<string, unknown>; return Date.now() - Date.parse(String(d.reportedAt)) > Number(d.slaResolutionMinutes) * 60000; }).length;
+      cards[2] = count("open", "Issue terbuka", open.length, "Diajukan, belum selesai ditangani");
+      cards[3] = count("resolved", "Selesai, menunggu verifikasi", live.length - open.length);
+      cards[4] = count("posted", "Issue ditutup", n("POSTED"));
+      cards[5] = count("late", "Terbuka lewat SLA", late, "Umur issue melebihi target penyelesaian kategori");
+    }
+    if (module === "jobs") {
+      cards[2] = count("submitted", "Instruksi penagihan diajukan", n("SUBMITTED"), "Menunggu diterima Finance");
+      cards[3] = count("approved", "Diterima Finance", n("APPROVED"), "Menunggu invoice ditautkan");
+      cards[4] = count("posted", "Ditutup (invoice ditautkan)", n("POSTED"));
+      cards[5] = count("imported", "Impor lembar pemantauan", n("IMPORTED"), "Belum diverifikasi");
+    }
+    if (module === "site-reports") {
+      const sent = await db.businessRecord.findMany({ where: { ...where, status: { in: ["SUBMITTED", "APPROVED", "POSTED"] } }, select: { data: true } });
+      cards[3] = count("late", "Dikirim terlambat", sent.filter(r => (r.data as Record<string, unknown>).onTime === false).length, "Dikirim setelah batas kirim jenis laporan");
+      cards[5] = count("rejected", "Ditolak / perlu perbaikan", n("REJECTED"));
+    }
+    if (module === "quality") {
+      const area = await db.businessRecord.findMany({ where: { ...where, status: { in: ["SUBMITTED", "APPROVED", "POSTED"] } }, select: { data: true } });
+      const scored = area.map(r => r.data as Record<string, unknown>).filter(d => d.areaId && Number(d.totalPoints) > 0);
+      cards[5] = count("areaFailed", "Inspeksi area gagal", scored.filter(d => d.result === "FAIL").length, `${scored.length} inspeksi area tercatat`);
+    }
+    if (module === "maintenance") {
+      const today = new Date(now.getTime() + 7 * 3600000).toISOString().slice(0, 10);
+      const assets = await db.masterRecord.findMany({ where: { AND: [{ companyId, kind: "ASSET", active: true }, masterScope] }, select: { data: true } });
+      cards[5] = count("overdue", "Servis aset terlambat", assets.filter(a => { const v = String((a.data as Record<string, unknown>).nextMaintenance ?? ""); return /^\d{4}-\d{2}-\d{2}$/.test(v) && v < today; }).length, "Jadwal servis berikutnya sudah lewat");
+    }
     if (module === "project") cards[5] = count("projects", "Master proyek aktif", await masterCount("PROJECT", { active: true }));
   }
   const register = ["inventory", "barcode", "employees", "apps", "settings", "discuss"].includes(module);
-  return { module, scope: `${options.branchId ? "Cabang terpilih" : branches.length ? "Cabang dalam hak akses" : "Seluruh perusahaan"}${own ? " · dokumen saya" : ""} · ${register ? "register terkini" : period ? period.name : "seluruh periode"}${q && !["apps", "settings"].includes(module) ? " · sesuai pencarian" : ""}`, cards, updatedAt: now.toISOString(), ...(sourceNote ? { sourceNote } : {}) };
+  return { module, scope: `${options.branchId ? "Cabang terpilih" : branches.length ? "Cabang dalam hak akses" : "Seluruh perusahaan"}${own ? " · dokumen saya" : ""} · ${module === "monitoring" ? "bulan berjalan" : register ? "register terkini" : period ? period.name : "seluruh periode"}${q && !["apps", "settings"].includes(module) ? " · sesuai pencarian" : ""}`, cards, updatedAt: now.toISOString(), ...(sourceNote ? { sourceNote } : {}) };
 }

@@ -21,8 +21,8 @@ await db.company.createMany({ data: [{ id: "A", code: "A", name: "Company A" }, 
 await db.branch.createMany({ data: [{ id: "A1", companyId: "A", code: "1", name: "Branch 1" }, { id: "A2", companyId: "A", code: "2", name: "Branch 2" }] });
 await db.businessRecord.createMany({ data: Array.from({ length: 62 }, (_, i) => ({ companyId: i === 61 ? "B" : "A", branchId: i === 60 ? "A2" : i === 61 ? null : "A1", module: "sales", number: `SALE-${i}`, title: i === 0 ? "Search unique" : "Ordinary sale", date: new Date("2026-11-19"), actorId: i < 2 ? "self" : "other" })) });
 
-test("all 19 modules return 4–6 cards; unknown module is rejected", async () => {
-  assert.equal(modules.length, 19);
+test("all 23 modules return 4–6 cards; unknown module is rejected", async () => {
+  assert.equal(modules.length, 23);
   for (const module of modules) { const r = await moduleMiniDashboard(admin, "A", module.key); assert.ok(r.cards.length >= 4 && r.cards.length <= 6, module.key); assert.equal(new Set(r.cards.map(c => c.key)).size, r.cards.length); }
   await assert.rejects(moduleMiniDashboard(admin, "A", "unknown"));
 });
