@@ -29,9 +29,11 @@ export async function inspections(companyId: string, from: Date, to: Date, where
 
 export async function cleanlinessTab(c: Ctx) {
   const { companyId } = c;
-  const [areas, list] = await Promise.all([
+  const [areas, list, checklists] = await Promise.all([
     db.masterRecord.findMany({ where: { AND: [{ companyId, kind: "AREA", active: true }, c.masterScope] }, select: { id: true, code: true, name: true, data: true }, orderBy: { code: "asc" } }),
     inspections(companyId, c.from, c.to, c.recordBranch),
+    // Checklists are a company-wide catalog; an inspection uses its area type's checklist, else the general one.
+    db.masterRecord.findMany({ where: { companyId, kind: "CHECKLIST", active: true }, select: { data: true } }),
   ]);
   const month = list.filter((i) => projectVisible(c, i.data.projectId));
   const verified = month.filter((i) => VERIFIED.has(i.status));
@@ -111,9 +113,14 @@ export async function cleanlinessTab(c: Ctx) {
       { key: "average", label: "Skor terverifikasi", format: "percent" }, { key: "allAverage", label: "Skor semua inspeksi", format: "percent" },
     ], rows: trendRows, empty: "Belum ada data." },
   ];
+  const checklistTypes = new Set(checklists.map((m) => str(data(m.data).areaType)));
+  const manualAreas = checklistTypes.has("GENERAL") ? 0 : areas.filter((a) => !checklistTypes.has(str(data(a.data).areaType))).length;
   const notes = [
     "Skor dihitung dari checklist per butir sesuai master checklist jenis area (bobot dari master); hasil LULUS bila skor ≥ target area (bawaan 90%). Inspeksi gagal wajib memiliki tindakan koreksi sebelum final.",
-    ...(areas.length ? [] : ["Belum ada master Area kerja / zona dan Checklist inspeksi. Tambahkan dari Master data, atau pasang template checklist standar dari halaman Monitoring."]),
+    ...(!areas.length && !checklists.length ? ["Belum ada master Area kerja / zona dan Checklist inspeksi. Tambahkan dari Master data, atau pasang template checklist standar dari halaman Monitoring."] : []),
+    ...(!areas.length && checklists.length ? [`Checklist inspeksi sudah tersedia (${checklists.length} aktif), tetapi master Area kerja / zona belum diisi. Tambahkan area per proyek beserta jenis areanya agar inspeksi dapat dinilai per area.`] : []),
+    ...(areas.length && !checklists.length ? ["Belum ada master Checklist inspeksi aktif, sehingga inspeksi area memakai input poin manual. Tambahkan dari Master data, atau pasang template checklist standar dari halaman Monitoring."] : []),
+    ...(checklists.length && manualAreas ? [`${manualAreas} area aktif belum memiliki checklist untuk jenis areanya dan tidak ada checklist Umum; inspeksi area tersebut memakai input poin manual.`] : []),
   ];
   return { cards, sections, notes };
 }

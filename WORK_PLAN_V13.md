@@ -64,13 +64,29 @@ Yang sengaja tidak dilakukan:
   - audit `GC_MONITORING_IMPORTED` per perusahaan; jurnal terposting tidak berubah;
   - rekap job order production sama dengan lokal;
   - berkas sumber dan berkas kerja dihapus dari VM setelah verifikasi.
-- [ ] Pemasangan template master monitoring di production (tombol Administrator/Manager; menunggu keputusan manajemen atas isi checklist, SLA dan jenis laporan).
+- [x] Pemasangan template master monitoring di production atas permintaan pemilik (4 Desember 2026, 11.28 WIB):
+  - dipasang melalui API aplikasi sebagai Administrator, dengan permintaan yang sama seperti tombol *Template master monitoring*;
+  - cek awal: belum ada master checklist, kategori issue maupun jenis laporan di perusahaan mana pun;
+  - backup `daily/kunci-20261204T042741Z` diambil sebelum pemasangan;
+  - KBA, KCG, KCL dan DEMO masing-masing mendapat 18 master baru, tanpa yang dilewati: 7 checklist aktif, 8 kategori issue aktif dan 3 jenis laporan nonaktif. KBL (perusahaan nonaktif) tidak dipasang;
+  - definisi identik di keempat perusahaan; tanpa kode ganda; semuanya katalog tingkat perusahaan (tanpa cabang);
+  - audit `MONITORING_TEMPLATE_APPLIED` satu per perusahaan; jurnal terposting tetap 2.008;
+  - log aplikasi sejak pemasangan: 0 galat, tanpa restart;
+  - PAT cloud `qa-ui-v13.mjs` (mode baca) lulus tanpa error klien;
+  - formulir web dan aplikasi mobile kini menawarkan 8 kategori issue beserta target respons/penyelesaiannya.
+- [x] Perbaikan catatan rekap yang ditemukan setelah pemasangan: catatan *Kebersihan area* dan *Laporan operasional* masih menyarankan memasang template, padahal checklist sudah ada dan jenis laporan hanya menunggu diaktifkan. Kini catatan membedakan:
+  - master yang belum ada;
+  - area per proyek yang belum diisi;
+  - area tanpa checklist untuk jenisnya (bila tidak ada checklist Umum);
+  - jumlah jenis laporan nonaktif yang menunggu ditinjau dan diaktifkan.
+  Typecheck lulus; 158/158 tes lulus (skenario baru di `tests/monitoring.test.ts`).
+- [ ] Rilis perbaikan catatan rekap ke production bersama rilis berikutnya (perlu izin pemilik; sampai saat itu production masih menampilkan catatan lama).
 
 ## Tindak lanjut bisnis
 
 | Tindak lanjut | Pelaksana |
 |---|---|
-| Pasang template master monitoring, sesuaikan checklist & SLA, aktifkan jenis laporan beserta tanggal mulai wajib | Manager/Admin |
+| Tinjau template yang sudah terpasang: sesuaikan butir checklist dan target SLA dengan kontrak klien. Isi tanggal *Wajib mulai*, lalu aktifkan jenis laporan | Manager/Admin |
 | Isi area per proyek, formasi kontrak, batas stok per lokasi, status kesiapan alat site, titik GPS cabang | Operasional/HR/Admin |
 | Konsolidasi master proyek ganda, lalu isi proyek penempatan personel aktif yang masih kosong | Admin & HR |
 | Klasifikasikan produk chemical (bahaya, LDKB/SDS, APD) | Logistik/HSE |

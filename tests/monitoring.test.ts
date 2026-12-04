@@ -349,7 +349,10 @@ await test("monitoring operasional v13", async (t) => {
 
   await t.test("standard monitoring template is additive and idempotent", async () => {
     await assert.rejects(applyMonitoringTemplate(supervisor, { companyId: "A" }), /tidak diizinkan/);
+    const manual = async () => (await monitoringView(admin, "A", { tab: "cleanliness" })).notes.find((n) => n.includes("belum memiliki checklist untuk jenis areanya"));
+    assert.match((await manual()) ?? "", /^1 area aktif/, "the lobby area has no checklist and there is no general one");
     const first = await applyMonitoringTemplate(admin, { companyId: "A" });
+    assert.equal(await manual(), undefined, "the general checklist of the template now covers every area");
     assert.ok(first.created.includes("CL-UMUM") && first.skipped.includes("CL-TOILET"), "an active toilet checklist already exists");
     assert.ok(first.created.includes("LAP-BULANAN"));
     assert.equal((await db.masterRecord.findFirstOrThrow({ where: { companyId: "A", code: "LAP-BULANAN" } })).active, false, "report obligations start inactive");
@@ -357,5 +360,19 @@ await test("monitoring operasional v13", async (t) => {
     assert.equal(second.created.length, 0);
     const mini = await (await import("../src/lib/operations/mini-dashboard")).moduleMiniDashboard(admin, "A", "monitoring");
     assert.equal(mini.cards.length, 6);
+  });
+
+  await t.test("recap notes tell a missing template from template masters still to complete", async () => {
+    const notes = async (tab: string) => (await monitoringView(admin, "B", { tab })).notes.join("\n");
+    assert.match(await notes("cleanliness"), /Belum ada master Area kerja \/ zona dan Checklist inspeksi/);
+    assert.match(await notes("reports"), /pasang template dari halaman Monitoring/);
+    assert.equal((await applyMonitoringTemplate(admin, { companyId: "B" })).created.length, 18);
+    const cleanliness = await notes("cleanliness");
+    assert.match(cleanliness, /Checklist inspeksi sudah tersedia \(7 aktif\), tetapi master Area kerja \/ zona belum diisi/);
+    assert.doesNotMatch(cleanliness, /pasang template/);
+    const reports = await monitoringView(admin, "B", { tab: "reports" });
+    assert.match(reports.notes.join("\n"), /3 jenis laporan wajib masih nonaktif/);
+    assert.doesNotMatch(reports.notes.join("\n"), /pasang template/);
+    assert.equal(card(reports, "types"), 0, "inactive report obligations are not monitored yet");
   });
 });

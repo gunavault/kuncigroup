@@ -15,7 +15,10 @@ const RANK: Record<string, number> = { POSTED: 4, APPROVED: 3, SUBMITTED: 2, DRA
 
 export async function reportsTab(c: Ctx) {
   const { companyId } = c;
-  const types = await db.masterRecord.findMany({ where: { companyId, kind: "REPORT_TYPE", active: true }, select: { id: true, code: true, name: true, data: true }, orderBy: { code: "asc" } });
+  const [types, inactiveTypes] = await Promise.all([
+    db.masterRecord.findMany({ where: { companyId, kind: "REPORT_TYPE", active: true }, select: { id: true, code: true, name: true, data: true }, orderBy: { code: "asc" } }),
+    db.masterRecord.count({ where: { companyId, kind: "REPORT_TYPE", active: false } }),
+  ]);
   const branchSql = c.branchIds ? Prisma.sql`AND "branchId" IN (${Prisma.join(c.branchIds)})` : Prisma.empty;
   const reports = await db.$queryRaw<{ id: string; number: string; status: string; data: unknown }[]>(Prisma.sql`
     SELECT id, number, status::text status, data FROM business_records WHERE "companyId"=${companyId} AND module='site-reports' AND status NOT IN ('CANCELLED')
@@ -88,7 +91,9 @@ export async function reportsTab(c: Ctx) {
   ];
   const notes = [
     "Periode wajib dihitung mulai tanggal 'Wajib mulai' pada master jenis laporan dan tanggal mulai kontrak proyek; laporan mingguan Senin–Minggu, bulanan tanggal 1 s.d. akhir bulan.",
-    ...(types.length ? [] : ["Tambahkan master Jenis laporan wajib (frekuensi, batas kirim, penerima) agar kepatuhan laporan dapat dipantau, atau pasang template dari halaman Monitoring."]),
+    ...(types.length ? [] : [inactiveTypes
+      ? `${inactiveTypes} jenis laporan wajib masih nonaktif (misalnya dari template), sehingga kepatuhan laporan belum dipantau. Tinjau frekuensi, batas kirim, penerima dan tanggal 'Wajib mulai', lalu aktifkan; periode sejak tanggal 'Wajib mulai' langsung dihitung.`
+      : "Tambahkan master Jenis laporan wajib (frekuensi, batas kirim, penerima) agar kepatuhan laporan dapat dipantau, atau pasang template dari halaman Monitoring."]),
   ];
   return { cards, sections, notes };
 }

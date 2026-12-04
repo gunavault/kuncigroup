@@ -399,7 +399,7 @@ Ketentuan akses dan tampilan:
 | Formasi personel kontrak | Proyek, jabatan, jumlah dibutuhkan, masa berlaku | HR/Manager |
 | Batas stok per lokasi | Gudang, barang, stok minimum/maksimum | Logistik/Manager |
 
-Tombol *Template master monitoring* (Administrator/Manager) memasang 7 checklist, 8 kategori issue dan 3 jenis laporan yang belum ada. Master yang sudah ada tidak diubah. Jenis laporan dibuat nonaktif: aktifkan dan isi tanggal mulai wajib setelah disepakati.
+Tombol *Template master monitoring* (Administrator/Manager) memasang 7 checklist, 8 kategori issue dan 3 jenis laporan yang belum ada. Master yang sudah ada tidak diubah. Jenis laporan dibuat nonaktif: tinjau frekuensi, batas kirim dan penerima, isi tanggal *Wajib mulai* yang disepakati, lalu aktifkan. Periode sejak tanggal itu langsung dihitung, termasuk periode yang sudah lewat. Selama masih nonaktif, rekap *Laporan operasional* menyebut jumlah jenis laporan yang menunggu diaktifkan. Rekap *Kebersihan area* menyebut master yang masih kurang, misalnya area per proyek yang belum diisi.
 
 **Stok material & chemical:**
 - Isi *Kelompok material* dan *Klasifikasi bahaya* pada barang. Bahan berbahaya wajib memiliki referensi LDKB/SDS (Kepmenaker 187/1999) dan sebaiknya APD.
