@@ -50,8 +50,21 @@ Yang sengaja tidak dilakukan:
   - Staf kini menerima master area, checklist, kategori issue dan jenis laporan untuk formulirnya;
   - invoice yang tertulis tetapi belum tercatat di Sales tidak lagi dihitung "perlu ditagih".
 - [ ] PR v13 direview dan di-merge oleh `gunavault` (agent tidak melakukan merge).
-- [ ] Rilis ke production (butuh izin pemilik; ikuti [deploy/README.md](deploy/README.md): backup → migrate (tidak ada migrasi baru) → build → restart → PAT).
-- [ ] Impor lembar Pemantauan Laporan GC ke production (butuh izin pemilik; berkas diunggah privat ke VM, dry-run dulu).
+- [x] Rilis ke production atas izin pemilik (3 Desember 2026, label `v13-359219d`):
+  - prosedur `deploy/upgrade-code.sh` dari arsip `git archive` tanpa berkas privat;
+  - backup privat sebelum dan sesudah rilis (`daily/kunci-20261203T094807Z`, `daily/kunci-20261203T101454Z`);
+  - 157/157 tes lulus di VM; build 5,5 menit; jeda layanan ±27 menit (16.48–17.15 WIB);
+  - log aplikasi sejak restart: 0 galat.
+- [x] PAT cloud (`NODE_OPTIONS=--tls-max-v1.2`): `qa-ui-v13.mjs` (mode baca) dan `qa-ui-v12.mjs` (regresi) lulus tanpa error klien.
+- [x] Impor lembar Pemantauan Laporan GC ke production atas izin pemilik (4 Desember 2026):
+  - berkas diunggah ke folder privat VM (izin 600);
+  - dry-run identik dengan lokal;
+  - backup `daily/kunci-20261204T021206Z` diambil sebelum `--apply`;
+  - 43 job order IMPORTED (42 KCG, 1 KBA); dry-run ulang: 0 dibuat, 43 sudah ada;
+  - audit `GC_MONITORING_IMPORTED` per perusahaan; jurnal terposting tidak berubah;
+  - rekap job order production sama dengan lokal;
+  - berkas sumber dan berkas kerja dihapus dari VM setelah verifikasi.
+- [ ] Pemasangan template master monitoring di production (tombol Administrator/Manager; menunggu keputusan manajemen atas isi checklist, SLA dan jenis laporan).
 
 ## Tindak lanjut bisnis
 
