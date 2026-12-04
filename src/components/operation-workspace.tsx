@@ -39,6 +39,7 @@ import {
   Menu,
   X,
   Download,
+  Smartphone,
 } from "lucide-react";
 import { Button } from "./ui/button";
 import {
@@ -63,6 +64,7 @@ import { SourceDataExplorer } from "./source-data-explorer";
 import { SettingsWorkspace } from "./settings-workspace";
 import { ModuleMiniDashboard } from "./module-mini-dashboard";
 import { KpiBoard } from "./kpi-board";
+import { ThreeWayMatchPanel } from "./three-way-match";
 const icons: Record<string, typeof Wallet> = {
   MessagesSquare,
   Wallet,
@@ -401,11 +403,37 @@ export default function OperationWorkspace() {
       setBusy(false);
     }
   }
+  async function openRecordById(id: string) {
+    try {
+      const res = await fetch(`/api/operations?company=${company}&view=record&id=${encodeURIComponent(id)}`, { cache: "no-store" });
+      const body = await res.json();
+      if (!res.ok) throw new Error(body.error);
+      setDetail(body.record);
+    } catch (e) {
+      setError(e instanceof Error ? e.message : "Tidak dapat membuka dokumen");
+    }
+  }
   async function transition(r: RecordData, action: string) {
     const rd = (r.data ?? {}) as Record<string, unknown>;
     let reason: string | null | undefined =
       action === "reject" ? prompt("Alasan penolakan") : action === "withdraw" ? prompt("Alasan penarikan pengajuan (minimal 10 karakter)") : undefined;
     if (["reject", "withdraw"].includes(action) && !reason) return;
+    // 3-way matching: show the exceptions first and ask for the approval reason they require.
+    if (action === "approve" && r.module === "purchase" && ["RECEIPT", "BILL"].includes(String(rd.documentType ?? ""))) {
+      try {
+        const res = await fetch(`/api/operations?company=${company}&view=three-way&record=${encodeURIComponent(r.id)}`, { cache: "no-store" });
+        const body = await res.json();
+        if (!res.ok) throw new Error(body.error);
+        const exceptions = (body.exceptions ?? []) as { message: string }[];
+        if (exceptions.length) {
+          reason = prompt(`Pencocokan 3 arah menemukan pengecualian:\n- ${exceptions.map((e) => e.message).join("\n- ")}\n\nAlasan persetujuan pengecualian (minimal 10 karakter):`);
+          if (!reason) return;
+        }
+      } catch (e) {
+        setError(e instanceof Error ? e.message : "Pencocokan 3 arah gagal diperiksa");
+        return;
+      }
+    }
     if (
       action === "approve" &&
       r.module === "purchase" &&
@@ -674,6 +702,7 @@ export default function OperationWorkspace() {
           </button>
           <div className="nav-label">SUMBER & KONTROL</div>
           <button className={`nav-item ${view === "source-data" ? "active" : ""}`} onClick={() => navigate("source-data")}><Database size={18}/>Data unggahan</button>
+          <a className="nav-item" href="/m"><Smartphone size={18}/>Aplikasi mobile</a>
           {state?.permissions.sourceAccess && (
             <>
               <button
@@ -1248,6 +1277,9 @@ export default function OperationWorkspace() {
                     }}
                   />
                 </section>
+              )}
+              {view === "purchase" && !state.actor.mustChangePassword && (
+                <ThreeWayMatchPanel key={`three-way-${company}`} company={company} onOpenRecord={(id) => void openRecordById(id)} />
               )}
               {view === "dashboards" && <Insights state={state} />}
               {view === "inventory" && (

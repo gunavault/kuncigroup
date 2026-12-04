@@ -113,12 +113,15 @@ export const modules: ModuleDefinition[] = [
     color: "blue",
     fields: [
       f("documentType", "Jenis dokumen", "select", false, {
-        options: ["BILL", "ORDER", "RFQ", "REQUEST"],
-        hint: "REQUEST = Permintaan Pembelian dari lapangan sebelum RFQ/PO; tidak membentuk jurnal.",
+        options: ["BILL", "ORDER", "RFQ", "REQUEST", "RECEIPT"],
+        hint: "REQUEST = Permintaan Pembelian dari lapangan sebelum RFQ/PO; RECEIPT = Penerimaan barang atas PO (bukti kuantitas diterima untuk pencocokan 3 arah). Keduanya tidak membentuk jurnal.",
       }),
       f("partnerId", "Pemasok", "select", false, {
         master: "PARTNER",
         hint: "Wajib kecuali untuk Permintaan Pembelian (REQUEST).",
+      }),
+      f("orderNumber", "Nomor PO (pencocokan 3 arah)", "text", false, {
+        hint: "Wajib untuk penerimaan barang (RECEIPT), dianjurkan untuk tagihan (BILL). PO harus sudah disetujui dan pemasoknya sama.",
       }),
       f("dueDate", "Jatuh tempo / tanggal dibutuhkan", "date", true),
       f("projectId", "Proyek (kuota pembelian)", "select", false, {
@@ -303,6 +306,9 @@ export const modules: ModuleDefinition[] = [
       f("latitude", "Latitude", "number", true),
       f("longitude", "Longitude", "number", true),
       f("accuracy", "Akurasi GPS (meter)", "number", true),
+      f("checkOutLatitude", "Latitude check-out", "number"),
+      f("checkOutLongitude", "Longitude check-out", "number"),
+      f("checkOutAccuracy", "Akurasi GPS check-out (meter)", "number"),
       f("shift", "Nomor jadwal sif (opsional)"),
       f("overrideReason", "Alasan pengecualian GPS", "textarea"),
     ],
@@ -422,7 +428,16 @@ export const masterDefinitions: Record<
   string,
   { label: string; fields: Field[] }
 > = {
-  DEPARTMENT: {label:'Departemen',fields:[]},
+  DEPARTMENT: {
+    label: "Departemen / cost center",
+    fields: [
+      f("division", "Divisi induk", "select", false, {
+        options: ["HEAD_OFFICE", "CLEANING", "SECURITY", "CATERING"],
+        hint: "Pengelompokan cost center sesuai COA standar (CC-00 kantor pusat, CC-01 cleaning, CC-02 security, CC-03 katering).",
+      }),
+      f("responsibility", "Tanggung jawab biaya", "textarea"),
+    ],
+  },
   POSITION: {label:'Jabatan',fields:[]},
   ASSET_CLASS: {label:'Kelas aset',fields:[f('usefulLife','Masa manfaat (tahun)','number'),f('assetAccount','Kode akun aset'),f('depreciationAccount','Kode akun akumulasi penyusutan'),f('expenseAccount','Kode akun beban penyusutan')]},
   PAYMENT_TERM: {

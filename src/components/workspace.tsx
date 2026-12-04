@@ -38,6 +38,7 @@ import {
   ClipboardList,
   X,
   Landmark,
+  ListTree,
 } from "lucide-react";
 import { Button } from "./ui/button";
 import { rupiah, amount, cents } from "@/lib/money";
@@ -48,6 +49,7 @@ import { FinancialTrace, type TraceSelection } from "./financial-trace";
 import { FinancialRatios } from "./financial-ratios";
 import { BankReconciliationView } from "./bank-reconciliation-view";
 import { ServiceReportView } from "./service-report-view";
+import { CoaStandardView } from "./coa-standard-view";
 import type { snapshot } from "@/lib/accounting";
 type Data = Awaited<ReturnType<typeof snapshot>>;
 type Wire<T> = T extends Date
@@ -72,6 +74,7 @@ const nav = [
   ["Laporan manajemen", ClipboardList],
   ["Rekonsiliasi bank", Landmark],
   ["Siklus jasa & CaLK", ClipboardList],
+  ["COA standar & cost center", ListTree],
 ] as const;
 const date = (v: string) =>
   new Date(v).toLocaleDateString("id-ID", {
@@ -142,6 +145,7 @@ export default function Workspace() {
     void load(p.get("period") ?? "");
     if (p.get("view") === "statements") setPage(6);
     if (p.get("view") === "service") setPage(10);
+    if (p.get("view") === "coa") setPage(11);
     if (p.get("view") === "ledger") { setPage(3); if (p.get("account")) setAccountId(p.get("account")!); }
     if (p.get("journal")) setTrace({ statement: "JOURNAL", journal: p.get("journal")!, label: "Jurnal dari sumber" });
   }, []);
@@ -1196,6 +1200,7 @@ export default function Workspace() {
                 <BankReconciliationView company={data.company.id} periodId={data.period.id} onTrace={setTrace} />
               )}
               {page === 10 && data && <ServiceReportView company={data.company.id} periodId={data.period.id} onTrace={setTrace} />}
+              {page === 11 && data && <CoaStandardView key={data.company.id} company={data.company.id} />}
               {page === 8 && data && (
                 <ManagementReportView
                   company={data.company.id}

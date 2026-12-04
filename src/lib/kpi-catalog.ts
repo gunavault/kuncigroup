@@ -15,6 +15,12 @@ export type KpiDefinition = {
   code: string; division: Division; name: string; perspective: string; formula: string; unit: string;
   polarity: Polarity; targetMin: number; targetIdeal: number; weight: number; source: string; modules: string[];
   variance?: boolean; // value is a % variance against a budget (cost level scoring)
+  absolute?: boolean; // the size of the variance counts, not its sign (|realisasi − anggaran|)
+};
+export type TargetProfile = "MASTER" | "DASHBOARD";
+export const profileLabel: Record<TargetProfile, string> = {
+  MASTER: "Master KPI (target minimum & ideal)",
+  DASHBOARD: "Dashboard KPI eksekutif (target tunggal)",
 };
 
 export const divisionLabel: Record<Division, string> = {
@@ -63,9 +69,77 @@ export const kpiCatalog: KpiDefinition[] = [
 export const kpiByCode = new Map(kpiCatalog.map((d) => [d.code, d]));
 const round2 = (n: number) => Math.round(n * 100) / 100;
 
+/**
+ * Targets, weights and formulas of the Executive KPI Dashboard document where they differ from the
+ * master: single targets (minimum = ideal), CLN-02 weighs 20% and CLN-04 10%, CLN-04 uses the absolute
+ * variance, MGT-04 is annual and MGT-06 is the ledger collection period (DSO). The realizations shown in
+ * that document are illustrative and are never used as data.
+ */
+export const dashboardTargets: Record<string, Partial<Omit<KpiDefinition, "code" | "division">>> = {
+  "CLN-01": { targetMin: 95, targetIdeal: 95 },
+  "CLN-02": { targetMin: 100, targetIdeal: 100, weight: 20 },
+  "CLN-03": { targetMin: 15, targetIdeal: 15 },
+  "CLN-04": { targetMin: 5, targetIdeal: 5, weight: 10, variance: false, absolute: true, unit: "% varians absolut", formula: "|(Realisasi biaya chemical − anggaran RAB) ÷ anggaran RAB| × 100%" },
+  "CLN-05": { targetMin: 95, targetIdeal: 95 },
+  "CLN-06": { targetMin: 100, targetIdeal: 100 },
+  "CLN-07": { targetMin: 4.5, targetIdeal: 4.5 },
+  "SEC-02": { targetMin: 100, targetIdeal: 100 },
+  "SEC-03": { targetMin: 3, targetIdeal: 3 },
+  "SEC-04": { targetMin: 98, targetIdeal: 98 },
+  "SEC-05": { targetMin: 100, targetIdeal: 100 },
+  "SEC-06": { targetMin: 100, targetIdeal: 100 },
+  "SEC-07": { targetMin: 4.5, targetIdeal: 4.5 },
+  "CAT-02": { targetMin: 98, targetIdeal: 98 },
+  "CAT-03": { targetMin: 32, targetIdeal: 32 },
+  "CAT-04": { targetMin: 5, targetIdeal: 5 },
+  "CAT-05": { targetMin: 99, targetIdeal: 99 },
+  "CAT-06": { targetMin: 95, targetIdeal: 95 },
+  "CAT-07": { targetMin: 4.3, targetIdeal: 4.3 },
+  "MGT-01": { targetMin: 22, targetIdeal: 22 },
+  "MGT-02": { targetMin: 88, targetIdeal: 88 },
+  "MGT-04": { targetMin: 10, targetIdeal: 10, unit: "% / tahun", formula: "(Karyawan keluar 12 bulan terakhir ÷ rata-rata jumlah karyawan) × 100% (tahunan)" },
+  "MGT-06": { targetMin: 30, targetIdeal: 30, formula: "(Rata-rata saldo piutang usaha ÷ pendapatan kredit bulan berjalan) × 30 hari" },
+};
+
+/** The catalogue under the chosen target profile. */
+export function profileCatalog(profile: TargetProfile): KpiDefinition[] {
+  return profile === "DASHBOARD" ? kpiCatalog.map((d) => ({ ...d, ...dashboardTargets[d.code] })) : kpiCatalog;
+}
+
+/** Four headline indicators per division (executive cards). */
+export const headlineCodes: Record<Division, string[]> = {
+  CLEANING: ["CLN-01", "CLN-02", "CLN-03", "CLN-04"],
+  SECURITY: ["SEC-01", "SEC-02", "SEC-03", "SEC-05"],
+  CATERING: ["CAT-01", "CAT-02", "CAT-03", "CAT-07"],
+  MANAGEMENT: ["MGT-01", "MGT-02", "MGT-03", "MGT-06"],
+};
+
+export const DIVISION_TARGET = 95;
+export type DivisionStatus = "EXCELLENT" | "ON_TRACK" | "WATCHLIST" | "BELOW";
+const statusLabel: Record<DivisionStatus, string> = { EXCELLENT: "Excellent", ON_TRACK: "On track", WATCHLIST: "Watchlist", BELOW: "Kritis" };
+/**
+ * Division status against the minimum division score (95% by default): at least 3 points above is
+ * Excellent, at or above the target On track, up to 5 points below Watchlist, lower Kritis.
+ */
+export function divisionStatus(score: number | null, target = DIVISION_TARGET) {
+  if (score === null) return null;
+  const gap = round2(score - target);
+  const status: DivisionStatus = score >= target + 3 ? "EXCELLENT" : score >= target ? "ON_TRACK" : score >= target - 5 ? "WATCHLIST" : "BELOW";
+  const pct = (n: number) => `${n > 0 ? "+" : n < 0 ? "−" : ""}${Math.abs(n).toLocaleString("id-ID", { maximumFractionDigits: 2 })}%`;
+  return { status, label: statusLabel[status], gap, gapLabel: gap >= 0 ? `Melampaui target (${pct(gap)})` : gap > -1 ? `Mendekati target (${pct(gap)})` : `Di bawah target (${pct(gap)})` };
+}
+
+/** Company score = mean of the division scores that have data; the number of divisions covered is reported. */
+export function consolidatedScore(divisions: { score: number | null; coverage: number }[]) {
+  const scored = divisions.filter((d) => d.score !== null);
+  const score = scored.length ? round2(scored.reduce((s, d) => s + d.score!, 0) / scored.length) : null;
+  return { score, divisions: scored.length, total: divisions.length, complete: scored.length === divisions.length && divisions.every((d) => d.coverage === 100), predicate: predicate(score) };
+}
+
 /** Achievement score (%) of one indicator; null when there is no realization. */
-export function kpiScore(def: Pick<KpiDefinition, "polarity" | "targetIdeal" | "variance">, actual: number | null, cap = 100): number | null {
+export function kpiScore(def: Pick<KpiDefinition, "polarity" | "targetIdeal" | "variance" | "absolute">, actual: number | null, cap = 100): number | null {
   if (actual === null || !Number.isFinite(actual)) return null;
+  if (def.absolute) actual = Math.abs(actual);
   const limit = Math.min(Math.max(cap, 100), 120);
   if (def.polarity === "ZERO") return actual <= 0 ? 100 : 0;
   if (def.polarity === "HIGHER") return def.targetIdeal > 0 ? round2(Math.min(Math.max(actual, 0) / def.targetIdeal * 100, limit)) : null;
@@ -77,8 +151,9 @@ export function kpiScore(def: Pick<KpiDefinition, "polarity" | "targetIdeal" | "
 }
 
 /** Whether the realization meets the minimum target. */
-export function meetsMinimum(def: Pick<KpiDefinition, "polarity" | "targetMin">, actual: number | null) {
+export function meetsMinimum(def: Pick<KpiDefinition, "polarity" | "targetMin" | "absolute">, actual: number | null) {
   if (actual === null) return null;
+  if (def.absolute) actual = Math.abs(actual);
   return def.polarity === "HIGHER" ? actual >= def.targetMin : def.polarity === "LOWER" ? actual <= def.targetMin : actual <= 0;
 }
 

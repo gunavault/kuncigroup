@@ -17,9 +17,9 @@ Pembaruan 19 November 2026: setiap 19 modul memiliki 4–6 kartu ringkasan. Hitu
 | Discuss | Kanal percakapan per perusahaan/cabang, notifikasi persetujuan, GPS, QC, keterlambatan, dan selisih kas |
 | Cash Advance | Pengajuan, persetujuan terpisah dari pembuat, pencairan, pertanggungjawaban dan pengembalian sisa |
 | Sales | Quotation/order/invoice, pelanggan/proyek, PPN efektif yang diisi Finance, piutang dan pembayaran parsial |
-| Dashboards | Ringkasan dokumen, piutang/kasbon, laba rugi cabang dari jurnal bulan berjalan, ketepatan penyelesaian WO |
-| Accounting | COA bersama, saldo awal, jurnal, buku besar, neraca saldo, penyesuaian, laporan, pembalik dan tutup buku |
-| Purchase | RFQ/order/bill, pemasok, penerimaan persediaan, PPN masukan, utang dan pembayaran |
+| Dashboards | Ringkasan dokumen, piutang/kasbon, laba rugi cabang dari jurnal bulan berjalan, ketepatan penyelesaian WO; KPI eksekutif 27 indikator (skor konsolidasi, status divisi, tren 6 bulan, catatan eksekutif) |
+| Accounting | COA bersama, saldo awal, jurnal, buku besar, neraca saldo, penyesuaian, laporan, pembalik dan tutup buku; COA standar terpadu (pemetaan, aktivasi akun, cost center) |
+| Purchase | RFQ/order/penerimaan/bill, pencocokan 3 arah PO–penerimaan–tagihan dengan persetujuan pengecualian, pemasok, PPN masukan, utang dan pembayaran |
 | Inventory | Gudang virtual/cabang, penerimaan, pengeluaran, transfer, lot, kedaluwarsa, FEFO dan valuasi dalam sen |
 | Barcode | Kamera browser/USB/input manual, label Code128, pencarian lot/aset dan serah terima aset |
 | Employees | Identitas kerja minimal, cabang, jabatan, tanggal masuk, sertifikasi dan masa berlaku |
@@ -33,6 +33,7 @@ Pembaruan 19 November 2026: setiap 19 modul memiliki 4–6 kartu ringkasan. Hitu
 | Attendances | Sif, GPS/akurasi, radius lokasi, pengecualian yang ditinjau, keterlambatan dan notifikasi |
 | Quality | Checklist, suhu minimum/maksimum, hasil PASS/FAIL, karantina lot dan tindakan koreksi sebelum pelepasan |
 | Maintenance | Jadwal preventif/korektif, hasil servis, utang biaya dan tanggal servis berikutnya |
+| Aplikasi mobile (`/m`) | PWA yang dapat dipasang: persetujuan, absensi GPS masuk/pulang, kasbon & klaim biaya dengan foto bukti, pindai barcode, KPI |
 
 Pembayaran, serah terima aset, jadwal sif dan tutup sif POS tersedia sebagai alur pendukung. Dokumen transaksi dapat diunduh sebagai PDF; laporan keuangan tersedia dalam PDF/XLSX.
 

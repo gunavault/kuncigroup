@@ -39,7 +39,7 @@ try {
     const region = page.getByRole('region', { name: 'KPI terpadu' });
     await region.waitFor();
     for (const code of ['CLN-01', 'SEC-07', 'CAT-03', 'MGT-06']) await region.getByText(code, { exact: true }).first().waitFor();
-    assert.equal(await region.locator('tbody tr').count(), 27);
+    assert.equal(await region.locator('table.kpi-indicators tbody tr').count(), 27, 'every indicator has a row in its division table');
     await page.screenshot({ path: `${folder}/dashboards-kpi.png`, fullPage: true });
     if (!cloud) {
       const row = region.locator('tr', { hasText: 'CLN-02' });

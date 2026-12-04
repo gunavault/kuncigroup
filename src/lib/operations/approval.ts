@@ -29,6 +29,8 @@ export const workflowKeys = [
   "approvalTier",
   "approvedName",
   "quotaOverride",
+  "matchOverride",
+  "receiptOverride",
 ] as const;
 export const tierLabel: Record<ApprovalTier, string> = {
   MANAGER: "Manager",

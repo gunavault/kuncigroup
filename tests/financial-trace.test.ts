@@ -326,3 +326,74 @@ test("KPI board: automatic realizations from ERP data, evidenced manual input, g
   const moduleBoard = await kpiBoard(finance, 'A', { month: '2035-01', module: 'attendances' });
   assert.deepEqual(moduleBoard.items.map(i => i.code).sort(), ['CLN-06', 'SEC-02', 'SEC-05'], 'module dashboards show their indicators only');
 });
+
+test("KPI v12: dashboard target profile, ledger DSO, COA-mapped food cost, breakdown, executive notes, status, consolidated score and trend", async () => {
+  const { kpiBoard, saveKpiRealization, saveKpiPolicy, saveKpiNote } = await import('../src/lib/kpi-board');
+  const { saveCoaMapping } = await import('../src/lib/coa-mapping');
+  const item = (b: Awaited<ReturnType<typeof kpiBoard>>, code: string) => b.items.find(i => i.code === code)!;
+  const evidence = 'Form inspeksi harian Januari, 31 lembar ditandatangani supervisor';
+  // A realization saved under the master profile keeps its unit.
+  await saveKpiRealization(finance, { companyId: 'A', month: '2035-01', code: 'MGT-04', value: '1.5', evidence: 'Rekap HR: 3 resign dari 200 karyawan rata-rata' });
+  // Breakdown rows (e.g. audit score per zone) are stored with the manual realization.
+  await assert.rejects(saveKpiRealization(finance, { companyId: 'A', month: '2035-01', code: 'CLN-01', value: '96', evidence, breakdown: Array.from({ length: 13 }, (_, i) => ({ label: `Zona ${i}`, value: 90 })) }), /12 baris/);
+  await assert.rejects(saveKpiRealization(finance, { companyId: 'A', month: '2035-01', code: 'CLN-01', value: '96', evidence, breakdown: [{ label: '', value: 90 }] }), /Label rincian/);
+  await saveKpiRealization(finance, { companyId: 'A', month: '2035-01', code: 'CLN-01', value: '96', evidence, breakdown: [{ label: 'Lobby & Koridor', value: 97.8 }, { label: 'Toilet & Pantry', value: '95.4' }] });
+  let board = await kpiBoard(finance, 'A', { month: '2035-01', trend: true });
+  assert.equal(board.policy.profile, 'MASTER');
+  assert.deepEqual(item(board, 'CLN-01').breakdown, [{ label: 'Lobby & Koridor', value: 97.8 }, { label: 'Toilet & Pantry', value: 95.4 }]);
+  assert.equal(item(board, 'CLN-01').points, 25, 'points = score 100 (96 ÷ ideal 96) × weight 25%');
+  assert.equal(item(board, 'MGT-04').value, 1.5);
+  assert.equal(item(board, 'MGT-06').value, 8, 'master profile: days from invoice to proven receipt');
+  assert.equal(item(board, 'CAT-03').value, null, 'no catering revenue mapped yet');
+  assert.match(item(board, 'CAT-03').basis, /4-3xxx/);
+  assert.equal(board.trend.length, 6);
+  assert.deepEqual(board.trend.map(t => t.month), ['2034-08', '2034-09', '2034-10', '2034-11', '2034-12', '2035-01']);
+  const scored = board.divisions.filter(d => d.score !== null);
+  assert.equal(board.consolidated!.score, Math.round((scored.reduce((s, d) => s + d.score!, 0) / scored.length) * 100) / 100, 'company score = mean of division scores with data');
+  assert.equal(board.consolidated!.divisions, scored.length);
+  assert.equal(board.trend[5].consolidated, board.consolidated!.score);
+
+  // Finance confirms the COA mapping: revenue 400 → catering 4-3101, cost 500 → food 5-3101.
+  await assert.rejects(saveCoaMapping(finance, { companyId: 'A', mapping: { '400': '5-3101' } }), /tidak dapat dipetakan/, 'categories must match');
+  await saveCoaMapping(finance, { companyId: 'A', mapping: { '400': '4-3101', '500': '5-3101' } });
+  board = await kpiBoard(finance, 'A', { month: '2035-01', trend: true });
+  assert.equal(item(board, 'CAT-03').origin, 'AUTO');
+  assert.equal(item(board, 'CAT-03').value, 20, 'food cost 100 / catering revenue 500.10');
+  assert.deepEqual(board.revenue!.lines.map(l => [l.division, l.amount, l.share]), [['CATERING', 500.1, 100]]);
+  const catering = board.divisions.find(d => d.division === 'CATERING')!;
+  assert.equal(catering.status!.status, 'EXCELLENT');
+  assert.match(catering.status!.gapLabel, /Melampaui target/);
+
+  // Executive notes: directors, managers and administrators only; 10–600 characters; audited.
+  await assert.rejects(saveKpiNote(finance, { companyId: 'A', month: '2035-01', division: 'CATERING', text: 'Optimasi harga bahan baku' }), /Direksi/);
+  await assert.rejects(saveKpiNote(director, { companyId: 'A', month: '2035-01', division: 'CATERING', text: 'pendek' }), /10–600/);
+  await assert.rejects(saveKpiNote(director, { companyId: 'A', month: '2035-01', division: 'LOGISTIK', text: 'Catatan divisi yang tidak ada' }), /Divisi/);
+  await saveKpiNote(director, { companyId: 'A', month: '2035-01', division: 'CATERING', text: 'Zero food poisoning terjaga; optimasi fluktuasi harga bahan baku.' });
+  board = await kpiBoard(finance, 'A', { month: '2035-01' });
+  assert.equal(board.divisions.find(d => d.division === 'CATERING')!.note!.name, 'director');
+  await saveKpiNote(director, { companyId: 'A', month: '2035-01', division: 'CATERING', text: '' });
+  assert.equal((await kpiBoard(finance, 'A', { month: '2035-01' })).divisions.find(d => d.division === 'CATERING')!.note, null);
+
+  // Dashboard profile: single targets and weights from the executive dashboard, DSO from the ledger.
+  await assert.rejects(saveKpiPolicy(finance, { companyId: 'A', profile: 'DASHBOARD' }), /Direksi/);
+  await assert.rejects(saveKpiPolicy(director, { companyId: 'A', profile: 'LAIN' }), /tidak dikenal/);
+  await assert.rejects(saveKpiPolicy(director, { companyId: 'A', divisionTarget: 70 }), /80–100/);
+  await saveKpiPolicy(director, { companyId: 'A', profile: 'DASHBOARD', divisionTarget: 90 });
+  board = await kpiBoard(finance, 'A', { month: '2035-01', trend: true });
+  assert.deepEqual([board.policy.profile, board.policy.cap, board.policy.divisionTarget], ['DASHBOARD', 110, 90], 'the cap set earlier is kept');
+  assert.equal(item(board, 'CLN-02').weight, 20);
+  assert.equal(item(board, 'CLN-04').weight, 10);
+  for (const d of board.divisions) assert.equal(board.items.filter(i => i.division === d.division).reduce((s, i) => s + i.weight, 0), 100, d.division);
+  assert.equal(item(board, 'MGT-06').value, 6, 'DSO: average receivable (0 + 200.10) / 2 ÷ credit revenue 500.10 × 30');
+  assert.match(item(board, 'MGT-06').basis, /rata-rata saldo piutang/);
+  assert.equal(item(board, 'CLN-04').score, 3.33, 'absolute variance 150% against ≤ 5%');
+  assert.equal(item(board, 'MGT-04').value, null, 'a monthly figure is not an annual turnover');
+  assert.match(item(board, 'MGT-04').basis, /satuan/);
+  assert.equal(item(board, 'MGT-01').targetMin, 22);
+  assert.equal(board.divisions[0].target, 90);
+  await assert.rejects(saveKpiRealization(finance, { companyId: 'A', month: '2035-01', code: 'MGT-04', value: '120', evidence }), /0–100/);
+  await saveKpiPolicy(director, { companyId: 'A', profile: 'MASTER', divisionTarget: 95 });
+  assert.equal(item(await kpiBoard(finance, 'A', { month: '2035-01' }), 'MGT-04').value, 1.5, 'back on the master profile the saved monthly value applies again');
+  const actions = (await db.auditEvent.findMany({ where: { companyId: 'A', action: { in: ['KPI_NOTE_SAVED', 'KPI_NOTE_CLEARED', 'COA_MAPPING_SAVED', 'KPI_POLICY_SAVED'] } }, select: { action: true } })).map(a => a.action);
+  for (const a of ['KPI_NOTE_SAVED', 'KPI_NOTE_CLEARED', 'COA_MAPPING_SAVED', 'KPI_POLICY_SAVED']) assert.ok(actions.includes(a), a);
+});

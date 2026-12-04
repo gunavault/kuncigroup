@@ -54,6 +54,28 @@ export type Branch = {
   longitude: string | null;
   radius: number;
 };
+type LinkableOrder = { number: string; title: string; date: string; partnerId: string };
+/** PO number for 3-way matching, suggesting approved POs of the selected supplier. */
+function OrderNumberInput({ companyId, partnerId, value, onChange }: { companyId: string; partnerId: string; value: string; onChange: (v: string) => void }) {
+  const [orders, setOrders] = useState<LinkableOrder[]>([]);
+  useEffect(() => {
+    const c = new AbortController();
+    fetch(`/api/operations?company=${encodeURIComponent(companyId)}&view=three-way&linkable=1`, { signal: c.signal, cache: "no-store" })
+      .then((r) => (r.ok ? r.json() : { orders: [] }))
+      .then((b) => setOrders(b.orders ?? []))
+      .catch(() => {});
+    return () => c.abort();
+  }, [companyId]);
+  const list = orders.filter((o) => !partnerId || o.partnerId === partnerId);
+  return (
+    <>
+      <input list="linkable-orders" value={value} placeholder="Ketik atau pilih nomor PO" onChange={(e) => onChange(e.target.value.trim())} />
+      <datalist id="linkable-orders">
+        {list.map((o) => <option key={o.number} value={o.number}>{`${o.date} · ${o.title}`}</option>)}
+      </datalist>
+    </>
+  );
+}
 export function Fields({
   fields,
   values,
@@ -122,6 +144,13 @@ export function Fields({
               </small>
               {error && <span className="text-error">{error}</span>}
             </>
+          ) : f.key === "orderNumber" ? (
+            <OrderNumberInput
+              companyId={companyId}
+              partnerId={String(values.partnerId ?? "")}
+              value={String(values[f.key] ?? "")}
+              onChange={(v) => onChange(f.key, v)}
+            />
           ) : f.master ? (
             <select
               required={f.required}
@@ -401,6 +430,63 @@ export function RecordEditor({
               Ambil lokasi GPS saat ini
             </Button>
           )}
+          {module === "purchase" &&
+            ["RECEIPT", "BILL"].includes(String(data.documentType ?? "")) && (
+              <Button
+                type="button"
+                variant="outline"
+                disabled={!data.orderNumber}
+                onClick={async () => {
+                  setError("");
+                  try {
+                    const r = await fetch(
+                      `/api/operations?company=${encodeURIComponent(companyId)}&view=three-way&order=${encodeURIComponent(String(data.orderNumber))}`,
+                      { cache: "no-store" },
+                    );
+                    const b = await r.json();
+                    if (!r.ok) throw new Error(b.error);
+                    const receipt = data.documentType === "RECEIPT";
+                    const rows = (
+                      b.lines as {
+                        productId: string | null;
+                        description: string;
+                        unitPrice: string;
+                        toReceive: number;
+                        toBill: number;
+                      }[]
+                    ).filter((l) => (receipt ? l.toReceive : l.toBill) > 0);
+                    if (!rows.length)
+                      throw new Error(
+                        receipt
+                          ? "Semua barang PO sudah diterima."
+                          : "Tidak ada barang diterima yang belum ditagih.",
+                      );
+                    setLines(
+                      rows.map((l) => ({
+                        productId: l.productId ?? "",
+                        description: l.description,
+                        quantity: String(receipt ? l.toReceive : l.toBill),
+                        unitPrice: l.unitPrice,
+                        total: "0",
+                        data: {},
+                      })) as typeof lines,
+                    );
+                    setData((d) => ({
+                      ...d,
+                      partnerId: d.partnerId || b.order.partnerId,
+                      warehouseId: d.warehouseId || b.order.warehouseId,
+                    }));
+                    if (!branch && b.order.branchId) setBranch(b.order.branchId);
+                    if (!title)
+                      setTitle(`${receipt ? "Penerimaan barang" : "Tagihan"} ${b.order.number}`);
+                  } catch (e) {
+                    setError(e instanceof Error ? e.message : "PO tidak dapat dibaca");
+                  }
+                }}
+              >
+                Salin sisa baris dari PO
+              </Button>
+            )}
           {record?.status === "IMPORTED" && (
             <label className="full-width">
               Catatan verifikasi sumber *

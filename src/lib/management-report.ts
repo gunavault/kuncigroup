@@ -4,6 +4,7 @@ import { reports } from "./accounting";
 import { amount, cents, signedCents } from "./money";
 import { historicalWindow } from "./working-paper-ledger";
 import { finalizationStatus } from "./finalization";
+import { isStandardCode, standardGroup } from "./coa-standard";
 
 /**
  * Management report for one fiscal period. Every number comes from the posted ledger
@@ -27,6 +28,13 @@ const monthName = (m: string) =>
   new Date(m + "-01T00:00:00Z").toLocaleDateString("id-ID", { month: "long", year: "numeric", timeZone: "UTC" });
 
 export function groupOf(code: string, category: string, map: Map<string, string>): Group | null {
+  // Standard COA codes (X-XXXX) carry their group in the code: 4 revenue, 5 HPP, 6 opex, 7-1 other income, 7-2 other expense, 7-29 tax.
+  if (isStandardCode(code) && !map.has(code)) {
+    const g = standardGroup(code);
+    if (category === "PENDAPATAN") return g === "LAIN" ? "LAIN" : "PENDAPATAN";
+    if (category !== "BEBAN") return null;
+    return g === "HPP" || g === "LAIN" || g === "PAJAK" ? g : "BEBAN";
+  }
   if (category === "PENDAPATAN") return map.get(code) === "LAIN" ? "LAIN" : "PENDAPATAN";
   if (category !== "BEBAN") return null;
   const g = map.get(code);
