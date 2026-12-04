@@ -80,7 +80,16 @@ Yang sengaja tidak dilakukan:
   - area tanpa checklist untuk jenisnya (bila tidak ada checklist Umum);
   - jumlah jenis laporan nonaktif yang menunggu ditinjau dan diaktifkan.
   Typecheck lulus; 158/158 tes lulus (skenario baru di `tests/monitoring.test.ts`).
-- [ ] Rilis perbaikan catatan rekap ke production bersama rilis berikutnya (perlu izin pemilik; sampai saat itu production masih menampilkan catatan lama).
+- [x] Rilis perbaikan catatan rekap ke production atas izin pemilik (4 Desember 2026, label `v13-d0d1c58`):
+  - prosedur `deploy/upgrade-code.sh` dari arsip `git archive` commit `d0d1c58`. Isinya hanya berbeda 5 berkas dari rilis `359219d` (dua rekap, satu tes, dua dokumen), tanpa migrasi;
+  - cek awal: tidak ada aktivitas pengguna dalam 60 menit sebelum rilis, sehingga rilis dijalankan pada jam kerja atas permintaan pemilik;
+  - backup privat sebelum dan sesudah rilis (`daily/kunci-20261204T061942Z`, `daily/kunci-20261204T064117Z`);
+  - 158/158 tes lulus di VM; tidak ada migrasi tertunda; jeda layanan ±21 menit (13.19–13.41 WIB);
+  - jumlah jurnal, master, dokumen dan audit sama dengan sebelum rilis; tidak ada schema tes yang tertinggal;
+  - log aplikasi sejak restart: 0 galat, juga setelah PAT;
+  - rekap *Kebersihan area* dan *Laporan operasional* KBA, KCG, KCL dan DEMO kini menampilkan catatan baru: checklist tersedia tetapi area belum diisi, dan 3 jenis laporan nonaktif menunggu ditinjau lalu diaktifkan;
+  - PAT cloud `qa-ui-v13.mjs` (mode baca) dan `qa-ui-v12.mjs` (regresi) lulus tanpa error klien;
+  - berkas kerja rilis dihapus dari VM.
 
 ## Tindak lanjut bisnis
 
